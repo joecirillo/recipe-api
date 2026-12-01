@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
+import { logError, logInfo } from '../lib/logger'
 
 // Relies on downstream errors resolving `next()` with a response rather than
 // rejecting (true for every thrown type in this app, since app.onError only
@@ -19,8 +20,8 @@ export const requestLogger =
     }
 
     if (c.res.status >= 400) {
-      console.error(JSON.stringify(entry))
+      logError(entry)
     } else {
-      console.log(JSON.stringify(entry))
+      logInfo(entry)
     }
   }

@@ -1,9 +1,12 @@
 import { Hono } from 'hono'
+import { contextStorage } from 'hono/context-storage'
+import { requestId } from 'hono/request-id'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { requestLogger } from './request-logger'
 
 function buildTestApp() {
   const app = new Hono()
+  app.use(requestId(), contextStorage())
   app.use('/ok', requestLogger('widget upload'))
   app.post('/ok', (c) => c.json({ ok: true }, 201))
 
@@ -32,7 +35,10 @@ describe('requestLogger', () => {
   })
 
   it('logs a structured success entry with method, path, and status', async () => {
-    const res = await app.request('/ok', { method: 'POST' })
+    const res = await app.request('/ok', {
+      method: 'POST',
+      headers: { 'X-Request-Id': 'trace-ok' },
+    })
     expect(res.status).toBe(201)
 
     expect(logSpy).toHaveBeenCalledTimes(1)
@@ -42,6 +48,7 @@ describe('requestLogger', () => {
       method: 'POST',
       path: '/ok',
       status: 201,
+      requestId: 'trace-ok',
     })
     expect(typeof entry.durationMs).toBe('number')
   })

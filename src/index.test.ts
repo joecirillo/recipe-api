@@ -1,26 +1,90 @@
-import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { buildError } from './lib/response'
+import app from './index'
 
-// index.ts wires the real app to Cloudflare bindings (Hyperdrive, R2, secrets), which
-// aren't available under vitest, so the notFound handler is verified in isolation
-// using the same registration it uses in index.ts rather than importing the app itself.
-function buildTestApp() {
-  const app = new Hono()
-  app.notFound((c) => c.json(buildError(404, 'Route not found', c.req.path), 404))
-  return app
+const env = { USER_API_KEY: 'user-key', ADMIN_API_KEY: 'admin-key' }
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+function request(path: string, headers: Record<string, string> = {}) {
+  return app.request(path, { headers: { 'X-Api-Key': env.USER_API_KEY, ...headers } }, env)
 }
-
-const app = buildTestApp()
 
 describe('notFound', () => {
   it('returns the standard error envelope for an unmatched route', async () => {
-    const res = await app.request('/nope')
-    const body = (await res.json()) as Record<string, any>
+    const res = await request('/nope')
+    const body = (await res.json()) as Record<string, unknown>
 
     expect(res.status).toBe(404)
     expect(body.message).toBe('Route not found')
     expect(body.path).toBe('/nope')
     expect('data' in body).toBe(false)
+  })
+})
+
+describe('request ID', () => {
+  it('generates an ID for requests that do not send one', async () => {
+    const res = await app.request('/health')
+
+    expect(res.status).toBe(200)
+    expect(res.headers.get('X-Request-Id')).toMatch(UUID_REGEX)
+  })
+
+  it('generates a different ID per request', async () => {
+    const first = await app.request('/health')
+    const second = await app.request('/health')
+
+    expect(first.headers.get('X-Request-Id')).not.toBe(second.headers.get('X-Request-Id'))
+  })
+
+  it('reuses a valid incoming X-Request-Id', async () => {
+    const res = await request('/health', { 'X-Request-Id': 'frontend-abc_123' })
+
+    expect(res.headers.get('X-Request-Id')).toBe('frontend-abc_123')
+  })
+
+  it.each([
+    ['contains characters outside [A-Za-z0-9_=-]', 'bad id {"forged":true}'],
+    ['is longer than 255 characters', 'a'.repeat(256)],
+  ])('replaces an incoming ID that %s', async (_, incoming) => {
+    const res = await request('/health', { 'X-Request-Id': incoming })
+
+    expect(res.headers.get('X-Request-Id')).toMatch(UUID_REGEX)
+  })
+
+  it('sets the header on a 204 with no body', async () => {
+    const bucket = { delete: async () => undefined }
+    const res = await app.request(
+      '/recipes/images?key=recipes/a.jpg',
+      { method: 'DELETE', headers: { 'X-Api-Key': env.USER_API_KEY, 'X-Request-Id': 'trace-204' } },
+      { ...env, IMAGE_BUCKET: bucket },
+    )
+
+    expect(res.status).toBe(204)
+    expect(res.headers.get('X-Request-Id')).toBe('trace-204')
+  })
+
+  it('puts the same ID in the header and body of a 404', async () => {
+    const res = await request('/nope', { 'X-Request-Id': 'trace-404' })
+    const body = (await res.json()) as Record<string, unknown>
+
+    expect(res.headers.get('X-Request-Id')).toBe('trace-404')
+    expect(body.requestId).toBe('trace-404')
+  })
+
+  it('puts the same ID in the header and body when auth rejects the request', async () => {
+    const res = await app.request('/tags', { headers: { 'X-Request-Id': 'trace-401' } }, env)
+    const body = (await res.json()) as Record<string, unknown>
+
+    expect(res.status).toBe(401)
+    expect(res.headers.get('X-Request-Id')).toBe('trace-401')
+    expect(body.requestId).toBe('trace-401')
+  })
+
+  it('puts the same ID in the header and body of a thrown route error', async () => {
+    const res = await request('/recipes/not-a-number', { 'X-Request-Id': 'trace-400' })
+    const body = (await res.json()) as Record<string, unknown>
+
+    expect(res.status).toBe(400)
+    expect(res.headers.get('X-Request-Id')).toBe('trace-400')
+    expect(body.requestId).toBe('trace-400')
   })
 })

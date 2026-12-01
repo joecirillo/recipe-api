@@ -1,12 +1,15 @@
 import { Hono } from 'hono'
+import { contextStorage } from 'hono/context-storage'
+import { requestId } from 'hono/request-id'
 import { z } from 'zod'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BadRequestError, DuplicateError, NotFoundError } from '../errors'
 import { errorHandler } from './error-handler'
 
 function buildTestApp() {
   const app = new Hono()
   app.onError(errorHandler)
+  app.use(requestId(), contextStorage())
 
   app.get('/throw/not-found', () => {
     throw new NotFoundError()
@@ -117,13 +120,41 @@ describe('errorHandler', () => {
     expect(body.message).toBe('Malformed JSON in request body')
   })
 
-  it('maps unhandled errors to 500 without leaking details', async () => {
-    const res = await app.request('/throw/unhandled')
-    const text = await res.text()
+  describe('unhandled errors', () => {
+    let errorSpy: ReturnType<typeof vi.spyOn>
 
-    expect(res.status).toBe(500)
-    expect(text).not.toContain('something broke')
-    expect(text).not.toContain('stack')
+    beforeEach(() => {
+      errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    })
+
+    afterEach(() => {
+      errorSpy.mockRestore()
+    })
+
+    it('maps unhandled errors to 500 without leaking details', async () => {
+      const res = await app.request('/throw/unhandled')
+      const text = await res.text()
+
+      expect(res.status).toBe(500)
+      expect(text).not.toContain('something broke')
+      expect(text).not.toContain('stack')
+    })
+
+    it('logs the error with the request ID the client receives', async () => {
+      const res = await app.request('/throw/unhandled', {
+        headers: { 'X-Request-Id': 'trace-500' },
+      })
+      const body = (await res.json()) as Record<string, any>
+
+      const entry = JSON.parse(errorSpy.mock.calls[0][0] as string)
+      expect(entry).toMatchObject({
+        message: 'Unhandled error',
+        error: 'something broke',
+        requestId: 'trace-500',
+      })
+      expect(body.requestId).toBe('trace-500')
+      expect(res.headers.get('X-Request-Id')).toBe('trace-500')
+    })
   })
 
   it('includes correct envelope shape on error responses', async () => {
@@ -135,5 +166,6 @@ describe('errorHandler', () => {
     expect(body.status).toBe(404)
     expect('data' in body).toBe(false)
     expect('path' in body).toBe(true)
+    expect(typeof body.requestId).toBe('string')
   })
 })

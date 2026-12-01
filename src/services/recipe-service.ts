@@ -11,6 +11,7 @@ import {
 } from '../db/schema'
 import { NotFoundError } from '../errors'
 import { toStorageKey } from '../lib/image-url'
+import { logError } from '../lib/logger'
 import { toTitleCase } from '../lib/text'
 import { resolveCuisine } from './cuisine-service'
 import { resolveIngredient } from './ingredient-service'
@@ -488,15 +489,13 @@ async function deleteRecipeImage(bucket: R2Bucket, key: string, recipeId: number
       return
     } catch (err) {
       if (attempt === IMAGE_DELETE_MAX_ATTEMPTS) {
-        console.error(
-          JSON.stringify({
-            message: 'Failed to delete orphaned recipe image from R2',
-            recipeId,
-            imageKey: key,
-            attempts: attempt,
-            error: err instanceof Error ? err.message : String(err),
-          }),
-        )
+        logError({
+          message: 'Failed to delete orphaned recipe image from R2',
+          recipeId,
+          imageKey: key,
+          attempts: attempt,
+          error: err instanceof Error ? err.message : String(err),
+        })
         return
       }
       await sleep(IMAGE_DELETE_BACKOFF_MS * attempt)

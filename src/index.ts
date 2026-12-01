@@ -1,4 +1,6 @@
 import { Hono } from 'hono'
+import { contextStorage } from 'hono/context-storage'
+import { requestId } from 'hono/request-id'
 import { authMiddleware } from './middleware/auth'
 import { errorHandler } from './middleware/error-handler'
 import { rateLimiterMiddleware } from './middleware/rate-limiter'
@@ -13,7 +15,10 @@ import { recipeRouter } from './routes/recipes'
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
 app.onError(errorHandler)
-app.notFound((c) => c.json(buildError(404, 'Route not found', c.req.path), 404))
+app.notFound((c) => c.json(buildError(c, 404, 'Route not found'), 404))
+
+app.use('*', requestId())
+app.use('*', contextStorage())
 
 app.get('/health', (c) => c.json({ status: 'ok' }))
 
