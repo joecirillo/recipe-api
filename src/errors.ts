@@ -32,7 +32,7 @@ export class BadRequestError extends ApiError {
 export class DuplicateError extends ApiError {
   readonly statusCode = 409
 
-  constructor(code: ErrorCode = 'DUPLICATE_RESOURCE', message = 'Data integrity violation') {
+  constructor(code: ErrorCode, message = 'Data integrity violation') {
     super(code, message)
     this.name = 'DuplicateError'
   }

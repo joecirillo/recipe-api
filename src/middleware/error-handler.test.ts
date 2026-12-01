@@ -24,7 +24,7 @@ function buildTestApp() {
     throw new BadRequestError('ID_OR_NAME_REQUIRED', 'Name is required')
   })
   app.get('/throw/duplicate', () => {
-    throw new DuplicateError()
+    throw new DuplicateError('DUPLICATE_RESOURCE')
   })
   app.get('/throw/duplicate-custom', () => {
     throw new DuplicateError('DUPLICATE_RESOURCE', 'Cuisine already exists')
