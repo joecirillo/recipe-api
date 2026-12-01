@@ -328,7 +328,10 @@ describe('getRandomRecipe', () => {
 
   it('throws NotFoundError when there are no recipes', async () => {
     const { db, findFirst } = makeRandomDb([])
-    await expect(getRandomRecipe(db)).rejects.toThrow(new NotFoundError('No recipes found'))
+    await expect(getRandomRecipe(db)).rejects.toMatchObject({
+      code: 'NO_RECIPES_FOUND',
+      message: 'No recipes found',
+    })
     expect(findFirst).not.toHaveBeenCalled()
   })
 })
@@ -521,9 +524,10 @@ describe('deleteRecipe', () => {
   it('throws NotFoundError when no row is deleted', async () => {
     const db = makeDeleteDb(undefined)
 
-    await expect(deleteRecipe(db, 999, makeBucket(), PUBLIC_URL)).rejects.toThrow(
-      new NotFoundError('Recipe not found with id: 999'),
-    )
+    await expect(deleteRecipe(db, 999, makeBucket(), PUBLIC_URL)).rejects.toMatchObject({
+      code: 'RECIPE_NOT_FOUND',
+      message: 'Recipe not found with id: 999',
+    })
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
 
@@ -639,7 +643,9 @@ describe.each(['create', 'update'] as const)('%s nullable ingredient measurement
   })
 
   it('still rejects an unknown supplied unit', async () => {
-    vi.mocked(resolveUnit).mockRejectedValueOnce(new NotFoundError('Unit ID not found: 999'))
+    vi.mocked(resolveUnit).mockRejectedValueOnce(
+      new NotFoundError('UNIT_NOT_FOUND', 'Unit ID not found: 999'),
+    )
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
     const ingredients = [{ name: 'Spaghetti', quantity: null, unitId: 999 }]
     const save =

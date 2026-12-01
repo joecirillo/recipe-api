@@ -32,13 +32,16 @@ export async function createPresignedUpload(
   contentLength: number,
 ): Promise<PresignedUpload> {
   if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-    throw new BadRequestError('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif')
+    throw new BadRequestError(
+      'UNSUPPORTED_FILE_TYPE',
+      'Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif',
+    )
   }
   if (contentLength <= 0) {
-    throw new BadRequestError('contentLength must be greater than 0')
+    throw new BadRequestError('INVALID_CONTENT_LENGTH', 'contentLength must be greater than 0')
   }
   if (contentLength > MAX_IMAGE_SIZE) {
-    throw new BadRequestError(MAX_IMAGE_SIZE_ERROR_MESSAGE)
+    throw new BadRequestError('FILE_TOO_LARGE', MAX_IMAGE_SIZE_ERROR_MESSAGE)
   }
 
   const key = buildImageKey(contentType)

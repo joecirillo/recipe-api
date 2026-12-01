@@ -1,0 +1,30 @@
+import type { ImportErrorCode } from './recipe-import/import-error'
+
+export type ErrorCode =
+  | 'ROUTE_NOT_FOUND'
+  | 'INVALID_API_KEY'
+  | 'RATE_LIMIT_EXCEEDED'
+  | 'INTERNAL_ERROR'
+  | 'HTTP_ERROR'
+  | 'MALFORMED_JSON'
+  | 'VALIDATION_FAILED'
+  | 'INVALID_ID'
+  | 'INVALID_CURSOR'
+  | 'INVALID_LIMIT'
+  | 'ID_OR_NAME_REQUIRED'
+  | 'RECIPE_NOT_FOUND'
+  | 'NO_RECIPES_FOUND'
+  | 'CUISINE_NOT_FOUND'
+  | 'INGREDIENT_NOT_FOUND'
+  | 'TAG_NOT_FOUND'
+  | 'UNIT_NOT_FOUND'
+  | 'EMPTY_FILE'
+  | 'FILE_TOO_LARGE'
+  | 'UNSUPPORTED_FILE_TYPE'
+  | 'INVALID_CONTENT_LENGTH'
+  | 'INVALID_IMAGE_KEY'
+  | 'DUPLICATE_RESOURCE'
+  | ImportErrorCode
+
+export type FieldErrorCode =
+  'INVALID_TYPE' | 'TOO_SMALL' | 'TOO_BIG' | 'INVALID_FORMAT' | 'INVALID_VALUE' | 'INVALID'

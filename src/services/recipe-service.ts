@@ -155,7 +155,7 @@ async function fetchFullRecipe(db: Db, id: number): Promise<RecipeResponse> {
     },
   })
 
-  if (!row) throw new NotFoundError(`Recipe not found with id: ${id}`)
+  if (!row) throw new NotFoundError('RECIPE_NOT_FOUND', `Recipe not found with id: ${id}`)
 
   return {
     id: row.id,
@@ -295,7 +295,7 @@ export async function getRandomRecipe(db: Db): Promise<RecipeResponse> {
     .from(recipes)
     .orderBy(sql`random()`)
     .limit(1)
-  if (!row) throw new NotFoundError('No recipes found')
+  if (!row) throw new NotFoundError('NO_RECIPES_FOUND', 'No recipes found')
   return fetchFullRecipe(db, row.id)
 }
 
@@ -378,7 +378,7 @@ export async function updateRecipe(
     const txDb = tx as unknown as Db
 
     const existing = await tx.query.recipes.findFirst({ where: eq(recipes.id, id) })
-    if (!existing) throw new NotFoundError(`Recipe not found with id: ${id}`)
+    if (!existing) throw new NotFoundError('RECIPE_NOT_FOUND', `Recipe not found with id: ${id}`)
 
     // Only the old image is orphaned by a replacement: a null imageUrl clears the field
     // without uploading a new one (nothing to delete), and an omitted field leaves it
@@ -470,7 +470,7 @@ export async function deleteRecipe(
     .delete(recipes)
     .where(eq(recipes.id, id))
     .returning({ id: recipes.id, imageUrl: recipes.imageUrl })
-  if (!deleted) throw new NotFoundError(`Recipe not found with id: ${id}`)
+  if (!deleted) throw new NotFoundError('RECIPE_NOT_FOUND', `Recipe not found with id: ${id}`)
 
   if (deleted.imageUrl) {
     await deleteRecipeImage(bucket, toStorageKey(deleted.imageUrl, publicUrl), id)

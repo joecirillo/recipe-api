@@ -139,13 +139,13 @@ recipeRouter.get('/', async (c) => {
   const ingredientIdRaw = c.req.query('ingredientId')
 
   if (tagIdRaw !== undefined && isNaN(Number(tagIdRaw))) {
-    throw new BadRequestError('Invalid tagId')
+    throw new BadRequestError('INVALID_ID', 'Invalid tagId')
   }
   if (cuisineIdRaw !== undefined && isNaN(Number(cuisineIdRaw))) {
-    throw new BadRequestError('Invalid cuisineId')
+    throw new BadRequestError('INVALID_ID', 'Invalid cuisineId')
   }
   if (ingredientIdRaw !== undefined && isNaN(Number(ingredientIdRaw))) {
-    throw new BadRequestError('Invalid ingredientId')
+    throw new BadRequestError('INVALID_ID', 'Invalid ingredientId')
   }
 
   const tagId = tagIdRaw !== undefined ? Number(tagIdRaw) : undefined
@@ -187,10 +187,10 @@ recipeRouter.get('/', async (c) => {
   const beforeId = cursor === undefined ? undefined : decodeIdCursor(cursor)
   const limit = Number(c.req.query('limit') ?? 12)
   if (beforeId === null) {
-    throw new BadRequestError('Invalid cursor')
+    throw new BadRequestError('INVALID_CURSOR', 'Invalid cursor')
   }
   if (!isPositiveInteger(limit)) {
-    throw new BadRequestError('Invalid limit')
+    throw new BadRequestError('INVALID_LIMIT', 'Invalid limit')
   }
   const page = await listRecipes(db, beforeId, limit)
   return c.json(
@@ -260,7 +260,7 @@ recipeRouter.get('/random', async (c) => {
 
 recipeRouter.get('/:id', async (c) => {
   const id = Number(c.req.param('id'))
-  if (isNaN(id)) throw new BadRequestError('Invalid recipe id')
+  if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const data = await getRecipe(db, id)
   return c.json(
@@ -271,7 +271,7 @@ recipeRouter.get('/:id', async (c) => {
 
 recipeRouter.patch('/:id', requestLogger('recipe save'), async (c) => {
   const id = Number(c.req.param('id'))
-  if (isNaN(id)) throw new BadRequestError('Invalid recipe id')
+  if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const body = await c.req.json()
   const input = RecipeUpdateSchema.parse(body)
@@ -285,7 +285,7 @@ recipeRouter.patch('/:id', requestLogger('recipe save'), async (c) => {
 
 recipeRouter.delete('/:id', async (c) => {
   const id = Number(c.req.param('id'))
-  if (isNaN(id)) throw new BadRequestError('Invalid recipe id')
+  if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   await deleteRecipe(db, id, c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL)
   return c.body(null, 204)

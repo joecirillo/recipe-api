@@ -1,3 +1,5 @@
+import { BadRequestError } from '../../errors'
+
 export type ImportErrorCode =
   | 'INVALID_URL'
   | 'SOURCE_NOT_ALLOWED'
@@ -11,12 +13,11 @@ export type ImportErrorCode =
 
 // Messages are deliberately generic: they never carry upstream bodies, resolved
 // addresses, or exception text.
-export class ImportError extends Error {
-  constructor(
-    readonly code: ImportErrorCode,
-    message: string,
-  ) {
-    super(message)
+export class ImportError extends BadRequestError {
+  declare readonly code: ImportErrorCode
+
+  constructor(code: ImportErrorCode, message: string) {
+    super(code, message)
     this.name = 'ImportError'
   }
 }

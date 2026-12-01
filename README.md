@@ -12,6 +12,56 @@ their logs; it is reused when it is at most 255 characters of `A-Z`, `a-z`, `0-9
 `=`, and replaced with a generated UUID otherwise. Every log line the API writes includes the
 `requestId`, so a "ref" shown to a user can be searched in Workers Logs.
 
+## Errors
+
+Every error response has a stable, machine-readable `code`. Branch on `code`, not on `message`:
+messages are for people and may be reworded.
+
+```json
+{
+  "timestamp": "2026-12-01T12:00:00.000Z",
+  "status": 400,
+  "message": "Recipe name must be between 2 to 150 characters.",
+  "path": "/recipes",
+  "requestId": "5631f34d-a159-4bc0-aafa-a694ec35daa9",
+  "code": "VALIDATION_FAILED",
+  "errors": [
+    {
+      "field": "name",
+      "code": "TOO_SMALL",
+      "message": "Recipe name must be between 2 to 150 characters."
+    },
+    { "field": "steps", "code": "TOO_SMALL", "message": "There must be at least one step." }
+  ]
+}
+```
+
+| Status | Code                                                                                                                   | When                                                                                             |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 400    | `VALIDATION_FAILED`                                                                                                    | The request body failed validation; see `errors`                                                 |
+| 400    | `MALFORMED_JSON`                                                                                                       | The request body is not valid JSON                                                               |
+| 400    | `INVALID_ID`                                                                                                           | A recipe ID path parameter or `tagId`/`cuisineId`/`ingredientId` query parameter is not a number |
+| 400    | `INVALID_CURSOR`, `INVALID_LIMIT`                                                                                      | Bad pagination parameters on `GET /recipes`                                                      |
+| 400    | `ID_OR_NAME_REQUIRED`                                                                                                  | A nested cuisine, ingredient or tag has neither `id` nor `name`                                  |
+| 400    | `EMPTY_FILE`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_CONTENT_LENGTH`, `INVALID_IMAGE_KEY`                 | Image upload, presign or delete rejected                                                         |
+| 400    | Recipe import codes                                                                                                    | See [Recipe import preview](#recipe-import-preview)                                              |
+| 401    | `INVALID_API_KEY`                                                                                                      | Missing or wrong `X-Api-Key`                                                                     |
+| 404    | `ROUTE_NOT_FOUND`                                                                                                      | No such route                                                                                    |
+| 404    | `RECIPE_NOT_FOUND`, `NO_RECIPES_FOUND`, `CUISINE_NOT_FOUND`, `INGREDIENT_NOT_FOUND`, `TAG_NOT_FOUND`, `UNIT_NOT_FOUND` | A referenced resource does not exist                                                             |
+| 409    | `DUPLICATE_RESOURCE`                                                                                                   | The write conflicts with existing data                                                           |
+| 429    | `RATE_LIMIT_EXCEEDED`                                                                                                  | See [Rate limiting](#rate-limiting)                                                              |
+| 500    | `INTERNAL_ERROR`                                                                                                       | Unexpected failure; report the `requestId`                                                       |
+| varies | `HTTP_ERROR`                                                                                                           | A framework-level HTTP error                                                                     |
+
+`errors` is present only with `VALIDATION_FAILED`. It has one entry per invalid field (the first
+problem found for that field). `field` is the path in the request body, using dots and array
+indexes (e.g. `ingredients[1].quantity`); it is `""` when the body itself has the wrong shape.
+Field `code` is one of `INVALID_TYPE`, `TOO_SMALL`, `TOO_BIG`, `INVALID_FORMAT`, `INVALID_VALUE`
+or `INVALID` (a custom rule, such as "must have either an ID or a name"). The top-level `message`
+repeats the first field error's message, for clients that show a single message.
+
+The full list is the `ErrorCode` type in `src/lib/error-codes.ts`.
+
 ## Rate limiting
 
 Requests are rate limited to **60 per minute per API key**. Exceeding the limit returns a `429` response with the standard error envelope.
@@ -70,10 +120,10 @@ trigger no outbound request. The rate limit key is the **API key** (an API clien
 foodies-finds server actions all call with one server-side key, so every end user shares one 60/min bucket
 (per isolate; see the rate limiting note above).
 
-**Error codes.** Failures return the standard error envelope plus a stable `code`, all with HTTP 400:
+**Error codes.** Failures return the standard error envelope with one of these `code`s, all with HTTP 400:
 `INVALID_URL`, `SOURCE_NOT_ALLOWED`, `FETCH_FAILED`, `SOURCE_HTTP_ERROR`, `FETCH_TIMEOUT`, `SOURCE_BLOCKED`,
 `RESPONSE_TOO_LARGE`, `UNSUPPORTED_CONTENT_TYPE`, `NO_RECIPE_FOUND`. Messages never include upstream bodies,
-resolved addresses or exception text. 401/429 keep the existing conventions.
+resolved addresses or exception text. 401 and 429 use the shared codes in [Errors](#errors).
 
 **Safe outbound fetching: design and its limits.**
 

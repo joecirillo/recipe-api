@@ -191,6 +191,7 @@ describe('GET /recipes', () => {
     async (cursor) => {
       const res = await request(`/recipes?cursor=${encodeURIComponent(cursor)}`)
       expect(res.status).toBe(400)
+      expect(((await res.json()) as Record<string, any>).code).toBe('INVALID_CURSOR')
       expect(vi.mocked(recipeService.listRecipes)).not.toHaveBeenCalled()
     },
   )
@@ -204,6 +205,7 @@ describe('GET /recipes', () => {
   it.each(['abc', '0', '-1', '1.5', '1e30'])('returns 400 for limit=%s', async (limit) => {
     const res = await request(`/recipes?limit=${limit}`)
     expect(res.status).toBe(400)
+    expect(((await res.json()) as Record<string, any>).code).toBe('INVALID_LIMIT')
     expect(vi.mocked(recipeService.listRecipes)).not.toHaveBeenCalled()
   })
 
@@ -412,6 +414,26 @@ describe('POST /recipes', () => {
     expect(body.message).toBe('Recipe name must be between 2 to 150 characters.')
   })
 
+  it('returns a field error for each invalid recipe field', async () => {
+    const res = await request('/recipes', {
+      method: 'POST',
+      body: { ...SAVE_BODY, name: 'A', servings: 0, steps: [] },
+    })
+    expect(res.status).toBe(400)
+    const body = (await res.json()) as Record<string, any>
+    expect(body.code).toBe('VALIDATION_FAILED')
+    expect(body.errors).toEqual([
+      {
+        field: 'name',
+        code: 'TOO_SMALL',
+        message: 'Recipe name must be between 2 to 150 characters.',
+      },
+      { field: 'servings', code: 'TOO_SMALL', message: 'Servings must be a more than zero.' },
+      { field: 'steps', code: 'TOO_SMALL', message: 'There must be at least one step.' },
+    ])
+    expect(vi.mocked(recipeService.createRecipe)).not.toHaveBeenCalled()
+  })
+
   it('returns 400 when servings is zero', async () => {
     const res = await request('/recipes', {
       method: 'POST',
@@ -610,7 +632,7 @@ describe('POST /recipes', () => {
 
   it('propagates 404 from service when unit is not found', async () => {
     vi.mocked(recipeService.createRecipe).mockRejectedValue(
-      new NotFoundError('Unit ID not found: 999'),
+      new NotFoundError('UNIT_NOT_FOUND', 'Unit ID not found: 999'),
     )
     const res = await request('/recipes', { method: 'POST', body: SAVE_BODY })
     expect(res.status).toBe(404)
@@ -654,7 +676,7 @@ describe('GET /recipes/random', () => {
 
   it('returns 404 with the error envelope when there are no recipes', async () => {
     vi.mocked(recipeService.getRandomRecipe).mockRejectedValue(
-      new NotFoundError('No recipes found'),
+      new NotFoundError('NO_RECIPES_FOUND', 'No recipes found'),
     )
     const res = await request('/recipes/random')
     expect(res.status).toBe(404)
@@ -664,6 +686,7 @@ describe('GET /recipes/random', () => {
       status: 404,
       message: 'No recipes found',
       path: '/recipes/random',
+      code: 'NO_RECIPES_FOUND',
     })
   })
 })
@@ -686,7 +709,7 @@ describe('GET /recipes/:id', () => {
 
   it('returns 404 when recipe does not exist', async () => {
     vi.mocked(recipeService.getRecipe).mockRejectedValue(
-      new NotFoundError('Recipe not found with id: 999'),
+      new NotFoundError('RECIPE_NOT_FOUND', 'Recipe not found with id: 999'),
     )
     const res = await request('/recipes/999')
     expect(res.status).toBe(404)
@@ -788,7 +811,7 @@ describe('PATCH /recipes/:id', () => {
 
   it('returns 404 when recipe does not exist', async () => {
     vi.mocked(recipeService.updateRecipe).mockRejectedValue(
-      new NotFoundError('Recipe not found with id: 999'),
+      new NotFoundError('RECIPE_NOT_FOUND', 'Recipe not found with id: 999'),
     )
     const res = await request('/recipes/999', { method: 'PATCH', body: { name: 'New Name' } })
     expect(res.status).toBe(404)
@@ -829,7 +852,7 @@ describe('DELETE /recipes/:id', () => {
 
   it('returns 404 when recipe does not exist', async () => {
     vi.mocked(recipeService.deleteRecipe).mockRejectedValue(
-      new NotFoundError('Recipe not found with id: 999'),
+      new NotFoundError('RECIPE_NOT_FOUND', 'Recipe not found with id: 999'),
     )
     const res = await request('/recipes/999', { method: 'DELETE', apiKey: ADMIN_KEY })
     expect(res.status).toBe(404)

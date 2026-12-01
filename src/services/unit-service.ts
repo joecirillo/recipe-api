@@ -18,6 +18,6 @@ export async function listUnits(db: Db): Promise<UnitResponse[]> {
 
 export async function resolveUnit(db: Db, id: number): Promise<Unit> {
   const [row] = await db.select().from(units).where(eq(units.id, id))
-  if (!row) throw new NotFoundError(`Unit ID not found: ${id}`)
+  if (!row) throw new NotFoundError('UNIT_NOT_FOUND', `Unit ID not found: ${id}`)
   return row
 }

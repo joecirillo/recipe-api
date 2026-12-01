@@ -24,5 +24,5 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: CloudflareBindings }>
     }
   }
 
-  return c.json(buildError(c, 401, 'Invalid or missing API key'), 401)
+  return c.json(buildError(c, 401, 'Invalid or missing API key', 'INVALID_API_KEY'), 401)
 }

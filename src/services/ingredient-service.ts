@@ -30,12 +30,15 @@ export async function resolveIngredient(
   name?: string,
 ): Promise<Ingredient> {
   if (id == null && !name?.trim()) {
-    throw new BadRequestError('Ingredient request must have either an ID or a name.')
+    throw new BadRequestError(
+      'ID_OR_NAME_REQUIRED',
+      'Ingredient request must have either an ID or a name.',
+    )
   }
 
   if (id != null) {
     const [row] = await db.select().from(ingredients).where(eq(ingredients.id, id))
-    if (!row) throw new NotFoundError(`Ingredient ID not found: ${id}`)
+    if (!row) throw new NotFoundError('INGREDIENT_NOT_FOUND', `Ingredient ID not found: ${id}`)
     return row
   }
 

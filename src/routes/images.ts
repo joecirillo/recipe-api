@@ -20,7 +20,7 @@ imageRouter.post('/', requestLogger('image upload'), async (c) => {
   const file = formData.get('file')
 
   if (!(file instanceof File)) {
-    throw new BadRequestError('File must not be empty')
+    throw new BadRequestError('EMPTY_FILE', 'File must not be empty')
   }
 
   const url = await uploadImage(c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL, file)
