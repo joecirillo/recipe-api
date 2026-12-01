@@ -97,7 +97,6 @@ describe('POST /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(200)
-    expect(body.message).toBe('Image uploaded')
     expect(body.data).toBe(UPLOADED_URL)
   })
 
@@ -115,7 +114,7 @@ describe('POST /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('File must not be empty')
+    expect(body.detail).toBe('File must not be empty')
     expect(vi.mocked(imageService.uploadImage)).not.toHaveBeenCalled()
   })
 
@@ -128,7 +127,7 @@ describe('POST /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('File exceeds 5MB limit')
+    expect(body.detail).toBe('File exceeds 5MB limit')
   })
 
   it('propagates BadRequestError from service as 400 (error handler integration)', async () => {
@@ -140,7 +139,7 @@ describe('POST /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('File must not be empty')
+    expect(body.detail).toBe('File must not be empty')
   })
 
   it('returns 400 when service rejects unsupported file type', async () => {
@@ -158,7 +157,7 @@ describe('POST /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif')
+    expect(body.detail).toBe('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif')
   })
 
   it('returns 401 when API key is missing', async () => {
@@ -185,7 +184,7 @@ describe('DELETE /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Image key must not be empty')
+    expect(body.detail).toBe('Image key must not be empty')
   })
 
   it('returns 400 when key does not start with recipes/', async () => {
@@ -197,7 +196,7 @@ describe('DELETE /recipes/images', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Invalid image key')
+    expect(body.detail).toBe('Invalid image key')
   })
 
   it('returns 401 when API key is missing', async () => {
@@ -227,7 +226,6 @@ describe('POST /recipes/images/presign', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(200)
-    expect(body.message).toBe('Presigned upload URL created')
     expect(body.data).toEqual(PRESIGNED_RESULT)
     expect(vi.mocked(presignService.createPresignedUpload)).toHaveBeenCalledWith(
       {
@@ -271,7 +269,7 @@ describe('POST /recipes/images/presign', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif')
+    expect(body.detail).toBe('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif')
   })
 
   it('returns 401 when API key is missing', async () => {

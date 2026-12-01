@@ -26,7 +26,7 @@ imageRouter.post('/', requestLogger('image upload'), async (c) => {
   const url = await uploadImage(c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL, file)
   c.header('Deprecation', 'true')
   c.header('Link', '</recipes/images/presign>; rel="successor-version"')
-  return c.json(buildSuccess(200, 'Image uploaded', url), 200)
+  return c.json(buildSuccess(url), 200)
 })
 
 imageRouter.post('/presign', requestLogger('image presign'), async (c) => {
@@ -45,7 +45,7 @@ imageRouter.post('/presign', requestLogger('image presign'), async (c) => {
     contentLength,
   )
 
-  return c.json(buildSuccess(200, 'Presigned upload URL created', data), 200)
+  return c.json(buildSuccess(data), 200)
 })
 
 imageRouter.delete('/', requestLogger('image delete'), async (c) => {

@@ -173,14 +173,7 @@ recipeRouter.get('/', async (c) => {
       cuisineId,
       ingredientId,
     })
-    return c.json(
-      buildSuccess(
-        200,
-        'Recipes queried',
-        data.map((r) => withPublicImageUrl(r, c.env.R2_PUBLIC_URL)),
-      ),
-      200,
-    )
+    return c.json(buildSuccess(data.map((r) => withPublicImageUrl(r, c.env.R2_PUBLIC_URL))), 200)
   }
 
   const cursor = c.req.query('cursor')
@@ -195,8 +188,6 @@ recipeRouter.get('/', async (c) => {
   const page = await listRecipes(db, beforeId, limit)
   return c.json(
     buildSuccess(
-      200,
-      'Recipes retrieved',
       page.recipes.map((r) => withPublicImageUrl(r, c.env.R2_PUBLIC_URL)),
       {
         pagination: {
@@ -215,13 +206,9 @@ recipeRouter.post('/', requestLogger('recipe upload'), async (c) => {
   const input = RecipeSaveSchema.parse(body)
   if (input.imageUrl) input.imageUrl = toStorageKey(input.imageUrl, c.env.R2_PUBLIC_URL)
   const data = await createRecipe(db, input)
-  return c.json(
-    buildSuccess(201, 'Recipe saved', withPublicImageUrl(data, c.env.R2_PUBLIC_URL)),
-    201,
-    {
-      Location: `/recipes/${data.id}`,
-    },
-  )
+  return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 201, {
+    Location: `/recipes/${data.id}`,
+  })
 })
 
 // Read-only: fetches and parses a page, never touches the database. Auth and rate limiting
@@ -246,16 +233,13 @@ recipeRouter.post('/import-preview', requestLogger('recipe import preview'), asy
     throw new ImportError('NO_RECIPE_FOUND', 'No recipe data was found on that page.')
   }
   const preview = mapSchemaOrgRecipe(extracted, { sourceUrl: page.finalUrl })
-  return c.json(buildSuccess(200, 'Recipe parsed', preview), 200)
+  return c.json(buildSuccess(preview), 200)
 })
 
 recipeRouter.get('/random', async (c) => {
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const data = await getRandomRecipe(db)
-  return c.json(
-    buildSuccess(200, 'Recipe retrieved', withPublicImageUrl(data, c.env.R2_PUBLIC_URL)),
-    200,
-  )
+  return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 200)
 })
 
 recipeRouter.get('/:id', async (c) => {
@@ -263,10 +247,7 @@ recipeRouter.get('/:id', async (c) => {
   if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const data = await getRecipe(db, id)
-  return c.json(
-    buildSuccess(200, 'Recipe retrieved', withPublicImageUrl(data, c.env.R2_PUBLIC_URL)),
-    200,
-  )
+  return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 200)
 })
 
 recipeRouter.patch('/:id', requestLogger('recipe save'), async (c) => {
@@ -277,10 +258,7 @@ recipeRouter.patch('/:id', requestLogger('recipe save'), async (c) => {
   const input = RecipeUpdateSchema.parse(body)
   if (input.imageUrl) input.imageUrl = toStorageKey(input.imageUrl, c.env.R2_PUBLIC_URL)
   const data = await updateRecipe(db, id, input, c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL)
-  return c.json(
-    buildSuccess(200, 'Recipe updated', withPublicImageUrl(data, c.env.R2_PUBLIC_URL)),
-    200,
-  )
+  return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 200)
 })
 
 recipeRouter.delete('/:id', async (c) => {

@@ -55,17 +55,15 @@ function buildTestApp() {
 
 const app = buildTestApp()
 
-const ISO_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
-
 describe('errorHandler', () => {
   it('maps NotFoundError to 404 with default message', async () => {
     const res = await app.request('/throw/not-found')
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(404)
-    expect(body.message).toBe('Not found')
+    expect(body.detail).toBe('Not found')
     expect(body.code).toBe('RECIPE_NOT_FOUND')
-    expect(body.path).toBe('/throw/not-found')
+    expect(body.instance).toBe('/throw/not-found')
   })
 
   it('maps NotFoundError to 404 with custom message', async () => {
@@ -73,7 +71,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(404)
-    expect(body.message).toBe('Tag not found')
+    expect(body.detail).toBe('Tag not found')
     expect(body.code).toBe('TAG_NOT_FOUND')
   })
 
@@ -82,7 +80,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Bad request')
+    expect(body.detail).toBe('Bad request')
     expect(body.code).toBe('INVALID_ID')
   })
 
@@ -91,7 +89,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Name is required')
+    expect(body.detail).toBe('Name is required')
   })
 
   it('maps DuplicateError to 409 with default message', async () => {
@@ -99,7 +97,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(409)
-    expect(body.message).toBe('Data integrity violation')
+    expect(body.detail).toBe('Data integrity violation')
     expect(body.code).toBe('DUPLICATE_RESOURCE')
   })
 
@@ -108,7 +106,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(409)
-    expect(body.message).toBe('Cuisine already exists')
+    expect(body.detail).toBe('Cuisine already exists')
   })
 
   it('maps ZodError to 400 with first issue message only', async () => {
@@ -118,7 +116,7 @@ describe('errorHandler', () => {
     // z.object({ name: z.string() }).parse({ name: 42 }) produces a single issue
     // for the `name` field; only that first issue's message is surfaced
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Invalid input: expected string, received number')
+    expect(body.detail).toBe('Invalid input: expected string, received number')
     expect(body.code).toBe('VALIDATION_FAILED')
     expect(body.errors).toEqual([
       {
@@ -134,7 +132,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Name too short')
+    expect(body.detail).toBe('Name too short')
     expect(body.errors).toEqual([
       { field: 'name', code: 'TOO_SMALL', message: 'Name too short' },
       { field: 'ingredients[1].quantity', code: 'TOO_SMALL', message: 'Quantity must be positive' },
@@ -157,7 +155,7 @@ describe('errorHandler', () => {
     const body = (await res.json()) as Record<string, any>
 
     expect(res.status).toBe(400)
-    expect(body.message).toBe('Malformed JSON in request body')
+    expect(body.detail).toBe('Malformed JSON in request body')
     expect(body.code).toBe('MALFORMED_JSON')
   })
 
@@ -199,15 +197,35 @@ describe('errorHandler', () => {
     })
   })
 
-  it('includes correct envelope shape on error responses', async () => {
-    const res = await app.request('/throw/not-found')
-    const body = (await res.json()) as Record<string, any>
+  it('returns RFC 9457 problem details', async () => {
+    const res = await app.request('/throw/not-found-custom', {
+      headers: { 'X-Request-Id': 'trace-problem' },
+    })
 
-    expect(ISO_REGEX.test(body.timestamp)).toBe(true)
-    expect(typeof body.status).toBe('number')
-    expect(body.status).toBe(404)
-    expect('data' in body).toBe(false)
-    expect('path' in body).toBe(true)
-    expect(typeof body.requestId).toBe('string')
+    expect(res.headers.get('Content-Type')).toBe('application/problem+json')
+    expect(await res.json()).toEqual({
+      type: 'about:blank',
+      title: 'Not Found',
+      status: 404,
+      detail: 'Tag not found',
+      instance: '/throw/not-found-custom',
+      code: 'TAG_NOT_FOUND',
+      requestId: 'trace-problem',
+    })
+  })
+
+  it('uses the status reason phrase as the title', async () => {
+    const cases = [
+      ['/throw/bad-request', 'Bad Request'],
+      ['/throw/duplicate', 'Conflict'],
+      ['/throw/unhandled', 'Internal Server Error'],
+    ] as const
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    for (const [path, title] of cases) {
+      const body = (await (await app.request(path)).json()) as Record<string, any>
+      expect(body.title).toBe(title)
+    }
+    vi.mocked(console.error).mockRestore()
   })
 })

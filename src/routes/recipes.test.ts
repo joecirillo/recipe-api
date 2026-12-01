@@ -119,8 +119,6 @@ describe('GET /recipes', () => {
     const res = await request('/recipes')
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.status).toBe(200)
-    expect(body.message).toBe('Recipes retrieved')
     expect(body.data).toEqual(SAMPLE_LIST_ITEMS)
     expect(body.meta).toEqual({ pagination: { nextCursor: encodeIdCursor(1), limit: 12 } })
     expect(vi.mocked(recipeService.listRecipes)).toHaveBeenCalledWith(
@@ -230,8 +228,7 @@ describe('GET /recipes', () => {
   it('routes to searchRecipes when filter params are present', async () => {
     const res = await request('/recipes?name=pasta&cuisineId=1')
     expect(res.status).toBe(200)
-    const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Recipes queried')
+    expect(Object.keys((await res.json()) as object)).toEqual(['data'])
     expect(vi.mocked(recipeService.searchRecipes)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ name: 'pasta', cuisineId: 1 }),
@@ -252,8 +249,7 @@ describe('GET /recipes', () => {
     it('filters by name', async () => {
       const res = await request('/recipes?name=pasta')
       expect(res.status).toBe(200)
-      const body = (await res.json()) as Record<string, any>
-      expect(body.message).toBe('Recipes queried')
+      expect(Object.keys((await res.json()) as object)).toEqual(['data'])
       expect(vi.mocked(recipeService.searchRecipes)).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ name: 'pasta' }),
@@ -327,8 +323,7 @@ describe('GET /recipes', () => {
     it('blank ?name= still triggers search mode (service is responsible for ignoring it)', async () => {
       const res = await request('/recipes?name=')
       expect(res.status).toBe(200)
-      const body = (await res.json()) as Record<string, any>
-      expect(body.message).toBe('Recipes queried')
+      expect(Object.keys((await res.json()) as object)).toEqual(['data'])
       expect(vi.mocked(recipeService.searchRecipes)).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ name: '' }),
@@ -339,8 +334,7 @@ describe('GET /recipes', () => {
     it('whitespace-only ?name= still triggers search mode', async () => {
       const res = await request('/recipes?name=%20%20%20')
       expect(res.status).toBe(200)
-      const body = (await res.json()) as Record<string, any>
-      expect(body.message).toBe('Recipes queried')
+      expect(Object.keys((await res.json()) as object)).toEqual(['data'])
       expect(vi.mocked(recipeService.searchRecipes)).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ name: '   ' }),
@@ -372,8 +366,6 @@ describe('POST /recipes', () => {
     expect(res.status).toBe(201)
     expect(res.headers.get('Location')).toBe('/recipes/1')
     const body = (await res.json()) as Record<string, any>
-    expect(body.status).toBe(201)
-    expect(body.message).toBe('Recipe saved')
     expect(body.data.id).toBe(1)
     expect(body.data.cuisine).toEqual({ id: 1, name: 'Italian' })
     expect(body.data.ingredients).toHaveLength(1)
@@ -411,7 +403,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Recipe name must be between 2 to 150 characters.')
+    expect(body.detail).toBe('Recipe name must be between 2 to 150 characters.')
   })
 
   it('returns a field error for each invalid recipe field', async () => {
@@ -441,7 +433,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Servings must be a more than zero.')
+    expect(body.detail).toBe('Servings must be a more than zero.')
   })
 
   it('returns 400 when cookingTime is negative', async () => {
@@ -451,7 +443,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Cooking time cannot be negative.')
+    expect(body.detail).toBe('Cooking time cannot be negative.')
   })
 
   it('returns 400 when preparationTime is zero', async () => {
@@ -461,7 +453,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Preparation time cannot be zero minutes.')
+    expect(body.detail).toBe('Preparation time cannot be zero minutes.')
   })
 
   it('returns 400 when ingredients array is empty', async () => {
@@ -471,7 +463,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('There must be at least one ingredient.')
+    expect(body.detail).toBe('There must be at least one ingredient.')
   })
 
   it('returns 400 when steps array is empty', async () => {
@@ -481,7 +473,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('There must be at least one step.')
+    expect(body.detail).toBe('There must be at least one step.')
   })
 
   it('accepts calories of zero', async () => {
@@ -496,7 +488,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Calories is required and cannot be null.')
+    expect(body.detail).toBe('Calories is required and cannot be null.')
     expect(vi.mocked(recipeService.createRecipe)).not.toHaveBeenCalled()
   })
 
@@ -506,7 +498,7 @@ describe('POST /recipes', () => {
     const res = await request('/recipes', { method: 'POST', body: bodyWithoutCalories })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Calories is required and cannot be null.')
+    expect(body.detail).toBe('Calories is required and cannot be null.')
     expect(vi.mocked(recipeService.createRecipe)).not.toHaveBeenCalled()
   })
 
@@ -543,7 +535,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Cuisine request must have either an ID or a name.')
+    expect(body.detail).toBe('Cuisine request must have either an ID or a name.')
   })
 
   it('returns 400 when cuisine name is too short', async () => {
@@ -553,7 +545,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Cuisine name must be between 2 and 100 characters.')
+    expect(body.detail).toBe('Cuisine name must be between 2 and 100 characters.')
   })
 
   it('returns 400 when cuisine name is too long', async () => {
@@ -563,7 +555,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Cuisine name must be between 2 and 100 characters.')
+    expect(body.detail).toBe('Cuisine name must be between 2 and 100 characters.')
   })
 
   it('accepts a cuisine name at the max length boundary', async () => {
@@ -583,7 +575,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Cuisine name must be between 2 and 100 characters.')
+    expect(body.detail).toBe('Cuisine name must be between 2 and 100 characters.')
   })
 
   it('returns 400 when ingredient name is too short', async () => {
@@ -593,7 +585,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredient name must be between 2 and 255 characters.')
+    expect(body.detail).toBe('Ingredient name must be between 2 and 255 characters.')
   })
 
   it('returns 400 when ingredient name is too long', async () => {
@@ -606,7 +598,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredient name must be between 2 and 255 characters.')
+    expect(body.detail).toBe('Ingredient name must be between 2 and 255 characters.')
   })
 
   it('accepts an ingredient name at the max length boundary', async () => {
@@ -627,7 +619,7 @@ describe('POST /recipes', () => {
     })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredient name must be between 2 and 255 characters.')
+    expect(body.detail).toBe('Ingredient name must be between 2 and 255 characters.')
   })
 
   it('propagates 404 from service when unit is not found', async () => {
@@ -637,7 +629,7 @@ describe('POST /recipes', () => {
     const res = await request('/recipes', { method: 'POST', body: SAVE_BODY })
     expect(res.status).toBe(404)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Unit ID not found: 999')
+    expect(body.detail).toBe('Unit ID not found: 999')
   })
 })
 
@@ -649,7 +641,6 @@ describe('GET /recipes/random', () => {
     const res = await request('/recipes/random')
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Recipe retrieved')
     expect(body.data.id).toBe(FULL_RECIPE.id)
     expect(body.data.cuisine).toEqual(FULL_RECIPE.cuisine)
     expect(body.data.ingredients).toEqual(FULL_RECIPE.ingredients)
@@ -681,11 +672,13 @@ describe('GET /recipes/random', () => {
     const res = await request('/recipes/random')
     expect(res.status).toBe(404)
     const body = (await res.json()) as Record<string, any>
+    expect(res.headers.get('Content-Type')).toBe('application/problem+json')
     expect(body).toEqual({
-      timestamp: expect.any(String),
+      type: 'about:blank',
+      title: 'Not Found',
       status: 404,
-      message: 'No recipes found',
-      path: '/recipes/random',
+      detail: 'No recipes found',
+      instance: '/recipes/random',
       code: 'NO_RECIPES_FOUND',
     })
   })
@@ -699,8 +692,6 @@ describe('GET /recipes/:id', () => {
     const res = await request('/recipes/1')
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.status).toBe(200)
-    expect(body.message).toBe('Recipe retrieved')
     expect(body.data.id).toBe(1)
     expect(body.data.tags).toEqual([{ recipeTagId: 1, id: 5, name: 'Quick' }])
     expect(body.data.steps[0].stepId).toBe(1)
@@ -714,7 +705,7 @@ describe('GET /recipes/:id', () => {
     const res = await request('/recipes/999')
     expect(res.status).toBe(404)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Recipe not found with id: 999')
+    expect(body.detail).toBe('Recipe not found with id: 999')
   })
 
   it('returns 400 for non-numeric id', async () => {
@@ -733,7 +724,6 @@ describe('PATCH /recipes/:id', () => {
     const res = await request('/recipes/1', { method: 'PATCH', body: { name: 'Updated Pasta' } })
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Recipe updated')
     expect(body.data.name).toBe('Updated Pasta')
   })
 
@@ -753,7 +743,7 @@ describe('PATCH /recipes/:id', () => {
     const res = await request('/recipes/1', { method: 'PATCH', body: { calories: null } })
     expect(res.status).toBe(400)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Calories cannot be null.')
+    expect(body.detail).toBe('Calories cannot be null.')
     expect(vi.mocked(recipeService.updateRecipe)).not.toHaveBeenCalled()
   })
 
@@ -857,7 +847,7 @@ describe('DELETE /recipes/:id', () => {
     const res = await request('/recipes/999', { method: 'DELETE', apiKey: ADMIN_KEY })
     expect(res.status).toBe(404)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Recipe not found with id: 999')
+    expect(body.detail).toBe('Recipe not found with id: 999')
   })
 
   it('returns 400 for non-numeric id', async () => {
@@ -932,7 +922,7 @@ describe.each(['POST', 'PATCH'])('%s recipe tag validation', (method) => {
     const res = await saveTags([{ name }])
     expect(res.status).toBe(400)
     expect(await res.json()).toMatchObject({
-      message: 'Tag name must be between 2 and 100 characters.',
+      detail: 'Tag name must be between 2 and 100 characters.',
     })
     expect(recipeService.createRecipe).not.toHaveBeenCalled()
     expect(recipeService.updateRecipe).not.toHaveBeenCalled()
@@ -952,7 +942,7 @@ describe.each(['POST', 'PATCH'])('%s recipe tag validation', (method) => {
     const res = await saveTags([tag])
     expect(res.status).toBe(400)
     expect(await res.json()).toMatchObject({
-      message: 'Tag request must have either an ID or a name.',
+      detail: 'Tag request must have either an ID or a name.',
     })
   })
 

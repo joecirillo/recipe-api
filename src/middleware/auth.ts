@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
-import { buildError } from '../lib/response'
+import { errorResponse } from '../lib/response'
 
 // Mirrors the Java regex "/recipes/\\d+" — tied to the flat mount path.
 // Update this if routes move under a prefix (e.g. /api/v1/recipes/:id).
@@ -24,5 +24,5 @@ export const authMiddleware: MiddlewareHandler<{ Bindings: CloudflareBindings }>
     }
   }
 
-  return c.json(buildError(c, 401, 'Invalid or missing API key', 'INVALID_API_KEY'), 401)
+  return errorResponse(c, 401, 'Invalid or missing API key', 'INVALID_API_KEY')
 }

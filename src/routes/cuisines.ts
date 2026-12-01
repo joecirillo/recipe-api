@@ -11,9 +11,9 @@ cuisineRouter.get('/', async (c) => {
 
   if (!query || !query.trim()) {
     const data = await listCuisines(db)
-    return c.json(buildSuccess(200, 'Cuisines retrieved', data), 200)
+    return c.json(buildSuccess(data), 200)
   }
 
   const data = await searchCuisines(db, query)
-  return c.json(buildSuccess(200, 'Cuisines queried', data), 200)
+  return c.json(buildSuccess(data), 200)
 })

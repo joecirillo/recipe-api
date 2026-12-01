@@ -55,8 +55,6 @@ describe('GET /units', () => {
     const res = await request('/units', USER_KEY)
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.status).toBe(200)
-    expect(body.message).toBe('Units retrieved')
     expect(body.data).toEqual(SAMPLE_UNITS)
     expect(vi.mocked(unitService.listUnits)).toHaveBeenCalledOnce()
   })

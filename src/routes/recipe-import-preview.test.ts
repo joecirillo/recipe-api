@@ -52,7 +52,7 @@ const fetchMock = vi.fn<typeof fetch>(async (input) => {
   return pageResponse()
 })
 
-type Json = { code?: string; message?: string; data: any }
+type Json = { code?: string; detail?: string; data: any }
 const json = async (res: Response) => (await res.json()) as Json
 
 const outbound = () => fetchMock.mock.calls.length
@@ -80,7 +80,6 @@ describe('POST /recipes/import-preview', () => {
     const res = await post({ url: 'https://www.foodnetwork.com/recipe/1/soup/' })
     expect(res.status).toBe(200)
     const body = await json(res)
-    expect(body.message).toBe('Recipe parsed')
     expect(body.data.recipe.name).toBe('Tomato Soup')
     expect(body.data.recipe.imageUrl).toBe('https://www.foodnetwork.com/img/soup.jpg')
     expect(body.data.source.sourceUrl).toBe('https://www.foodnetwork.com/recipe/1/soup/')
@@ -141,7 +140,7 @@ describe('POST /recipes/import-preview', () => {
     const body = await json(res)
     expect(res.status).toBe(400)
     expect(body.code).toBe('SOURCE_NOT_ALLOWED')
-    expect(body.message).toBe('This source is not supported.')
+    expect(body.detail).toBe('This source is not supported.')
     expect(outbound()).toBe(0)
   })
 
@@ -171,7 +170,7 @@ describe('POST /recipes/import-preview', () => {
     const body = await json(res)
     expect(res.status).toBe(400)
     expect(body.code).toBe('SOURCE_BLOCKED')
-    expect(body.message).toContain('Add the recipe manually')
+    expect(body.detail).toContain('Add the recipe manually')
     expect(JSON.stringify(body)).not.toContain('SECRET')
   })
 

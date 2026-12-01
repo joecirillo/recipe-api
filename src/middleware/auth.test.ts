@@ -46,9 +46,8 @@ describe('authMiddleware', () => {
       const res = await request('GET', '/recipes')
       const body = (await res.json()) as Record<string, any>
       expect(body.status).toBe(401)
-      expect(body.message).toBe('Invalid or missing API key')
-      expect(body.path).toBe('/recipes')
-      expect(typeof body.timestamp).toBe('string')
+      expect(body.detail).toBe('Invalid or missing API key')
+      expect(body.instance).toBe('/recipes')
     })
   })
 
@@ -106,9 +105,8 @@ describe('authMiddleware', () => {
       const res = await request('DELETE', '/recipes/123', USER_KEY)
       const body = (await res.json()) as Record<string, any>
       expect(body.status).toBe(401)
-      expect(body.message).toBe('Invalid or missing API key')
-      expect(body.path).toBe('/recipes/123')
-      expect(typeof body.timestamp).toBe('string')
+      expect(body.detail).toBe('Invalid or missing API key')
+      expect(body.instance).toBe('/recipes/123')
     })
   })
 })
