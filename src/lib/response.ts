@@ -1,3 +1,5 @@
+import type { Context } from 'hono'
+
 export interface CursorPagination {
   nextCursor: string | null
   limit: number
@@ -20,6 +22,7 @@ export interface ApiErrorResponse {
   status: number
   message: string
   path: string
+  requestId: string
   code?: string
 }
 
@@ -34,11 +37,17 @@ export function buildSuccess<T>(
 }
 
 export function buildError(
+  c: Context,
   status: number,
   message: string,
-  path: string,
   code?: string,
 ): ApiErrorResponse {
-  const base = { timestamp: new Date().toISOString(), status, message, path }
+  const base = {
+    timestamp: new Date().toISOString(),
+    status,
+    message,
+    path: c.req.path,
+    requestId: c.get('requestId'),
+  }
   return code ? { ...base, code } : base
 }

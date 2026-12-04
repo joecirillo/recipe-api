@@ -4,6 +4,14 @@ Hono + Drizzle rewrite of `recipe-service` (Spring Boot), deployed on Cloudflare
 
 **Production URL:** `https://recipe-api.joecirillo02.workers.dev`
 
+## Request IDs
+
+Every response, including errors and `204`s, has an `X-Request-Id` header. Error bodies also
+include it as `requestId`. Clients can send their own `X-Request-Id` to correlate a request with
+their logs; it is reused when it is at most 255 characters of `A-Z`, `a-z`, `0-9`, `_`, `-` or
+`=`, and replaced with a generated UUID otherwise. Every log line the API writes includes the
+`requestId`, so a "ref" shown to a user can be searched in Workers Logs.
+
 ## Rate limiting
 
 Requests are rate limited to **60 per minute per API key**. Exceeding the limit returns a `429` response with the standard error envelope.

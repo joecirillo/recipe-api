@@ -23,7 +23,7 @@ export const rateLimiterMiddleware: MiddlewareHandler = async (c, next) => {
   }
 
   if (bucket.count >= MAX_REQUESTS) {
-    return c.json(buildError(429, 'Rate limit exceeded', c.req.path), 429)
+    return c.json(buildError(c, 429, 'Rate limit exceeded'), 429)
   }
 
   bucket.count++
