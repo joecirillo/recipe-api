@@ -26,12 +26,15 @@ export async function searchCuisines(db: Db, query: string): Promise<NamedEntity
 
 export async function resolveCuisine(db: Db, id?: number | null, name?: string): Promise<Cuisine> {
   if (id == null && !name?.trim()) {
-    throw new BadRequestError('Cuisine request must have either an ID or a name.')
+    throw new BadRequestError(
+      'ID_OR_NAME_REQUIRED',
+      'Cuisine request must have either an ID or a name.',
+    )
   }
 
   if (id != null) {
     const [row] = await db.select().from(cuisines).where(eq(cuisines.id, id))
-    if (!row) throw new NotFoundError(`Cuisine ID not found: ${id}`)
+    if (!row) throw new NotFoundError('CUISINE_NOT_FOUND', `Cuisine ID not found: ${id}`)
     return row
   }
 

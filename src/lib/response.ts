@@ -1,4 +1,6 @@
 import type { Context } from 'hono'
+import type { ErrorCode } from './error-codes'
+import type { FieldError } from './field-errors'
 
 export interface CursorPagination {
   nextCursor: string | null
@@ -23,7 +25,8 @@ export interface ApiErrorResponse {
   message: string
   path: string
   requestId: string
-  code?: string
+  code: ErrorCode
+  errors?: FieldError[]
 }
 
 export function buildSuccess<T>(
@@ -40,7 +43,8 @@ export function buildError(
   c: Context,
   status: number,
   message: string,
-  code?: string,
+  code: ErrorCode,
+  errors?: FieldError[],
 ): ApiErrorResponse {
   const base = {
     timestamp: new Date().toISOString(),
@@ -48,6 +52,7 @@ export function buildError(
     message,
     path: c.req.path,
     requestId: c.get('requestId'),
+    code,
   }
-  return code ? { ...base, code } : base
+  return errors ? { ...base, errors } : base
 }

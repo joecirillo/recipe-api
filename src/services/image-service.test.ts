@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BadRequestError } from '../errors'
 import { deleteImage, uploadImage } from './image-service'
 
 const PUBLIC_URL = 'https://pub-test.r2.dev'
@@ -24,9 +23,10 @@ describe('uploadImage', () => {
     const bucket = makeBucket()
     const file = makeFile(new Uint8Array(0), 'empty.jpg', 'image/jpeg')
 
-    await expect(uploadImage(bucket, PUBLIC_URL, file)).rejects.toThrow(
-      new BadRequestError('File must not be empty'),
-    )
+    await expect(uploadImage(bucket, PUBLIC_URL, file)).rejects.toMatchObject({
+      code: 'EMPTY_FILE',
+      message: 'File must not be empty',
+    })
     expect(vi.mocked(bucket.put)).not.toHaveBeenCalled()
   })
 
@@ -35,9 +35,10 @@ describe('uploadImage', () => {
     // Use a mock object so we don't allocate 5MB in the test
     const file = { size: 5 * 1024 * 1024 + 1, type: 'image/jpeg' } as unknown as File
 
-    await expect(uploadImage(bucket, PUBLIC_URL, file)).rejects.toThrow(
-      new BadRequestError('File exceeds 5MB limit'),
-    )
+    await expect(uploadImage(bucket, PUBLIC_URL, file)).rejects.toMatchObject({
+      code: 'FILE_TOO_LARGE',
+      message: 'File exceeds 5MB limit',
+    })
     expect(vi.mocked(bucket.put)).not.toHaveBeenCalled()
   })
 
@@ -45,9 +46,10 @@ describe('uploadImage', () => {
     const bucket = makeBucket()
     const file = makeFile('data', 'doc.pdf', 'application/pdf')
 
-    await expect(uploadImage(bucket, PUBLIC_URL, file)).rejects.toThrow(
-      new BadRequestError('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif'),
-    )
+    await expect(uploadImage(bucket, PUBLIC_URL, file)).rejects.toMatchObject({
+      code: 'UNSUPPORTED_FILE_TYPE',
+      message: 'Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif',
+    })
     expect(vi.mocked(bucket.put)).not.toHaveBeenCalled()
   })
 
@@ -86,27 +88,30 @@ describe('deleteImage', () => {
   it('throws BadRequestError for a blank key', async () => {
     const bucket = makeBucket()
 
-    await expect(deleteImage(bucket, '')).rejects.toThrow(
-      new BadRequestError('Image key must not be empty'),
-    )
+    await expect(deleteImage(bucket, '')).rejects.toMatchObject({
+      code: 'INVALID_IMAGE_KEY',
+      message: 'Image key must not be empty',
+    })
     expect(vi.mocked(bucket.delete)).not.toHaveBeenCalled()
   })
 
   it('throws BadRequestError for a whitespace-only key', async () => {
     const bucket = makeBucket()
 
-    await expect(deleteImage(bucket, '   ')).rejects.toThrow(
-      new BadRequestError('Image key must not be empty'),
-    )
+    await expect(deleteImage(bucket, '   ')).rejects.toMatchObject({
+      code: 'INVALID_IMAGE_KEY',
+      message: 'Image key must not be empty',
+    })
     expect(vi.mocked(bucket.delete)).not.toHaveBeenCalled()
   })
 
   it('throws BadRequestError when key does not start with recipes/', async () => {
     const bucket = makeBucket()
 
-    await expect(deleteImage(bucket, 'uploads/photo.jpg')).rejects.toThrow(
-      new BadRequestError('Invalid image key'),
-    )
+    await expect(deleteImage(bucket, 'uploads/photo.jpg')).rejects.toMatchObject({
+      code: 'INVALID_IMAGE_KEY',
+      message: 'Invalid image key',
+    })
     expect(vi.mocked(bucket.delete)).not.toHaveBeenCalled()
   })
 

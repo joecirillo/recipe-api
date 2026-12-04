@@ -121,7 +121,7 @@ describe('POST /recipes/images', () => {
 
   it('returns 400 when service rejects file exceeding 5MB', async () => {
     vi.mocked(imageService.uploadImage).mockRejectedValue(
-      new BadRequestError('File exceeds 5MB limit'),
+      new BadRequestError('FILE_TOO_LARGE', 'File exceeds 5MB limit'),
     )
 
     const res = await uploadRequest(makeFormData(makeFile()), USER_KEY)
@@ -133,7 +133,7 @@ describe('POST /recipes/images', () => {
 
   it('propagates BadRequestError from service as 400 (error handler integration)', async () => {
     vi.mocked(imageService.uploadImage).mockRejectedValue(
-      new BadRequestError('File must not be empty'),
+      new BadRequestError('EMPTY_FILE', 'File must not be empty'),
     )
 
     const res = await uploadRequest(makeFormData(makeFile('')), USER_KEY)
@@ -145,7 +145,10 @@ describe('POST /recipes/images', () => {
 
   it('returns 400 when service rejects unsupported file type', async () => {
     vi.mocked(imageService.uploadImage).mockRejectedValue(
-      new BadRequestError('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif'),
+      new BadRequestError(
+        'UNSUPPORTED_FILE_TYPE',
+        'Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif',
+      ),
     )
 
     const res = await uploadRequest(
@@ -175,7 +178,7 @@ describe('DELETE /recipes/images', () => {
 
   it('returns 400 when key is blank', async () => {
     vi.mocked(imageService.deleteImage).mockRejectedValue(
-      new BadRequestError('Image key must not be empty'),
+      new BadRequestError('INVALID_IMAGE_KEY', 'Image key must not be empty'),
     )
 
     const res = await deleteRequest('', USER_KEY)
@@ -186,7 +189,9 @@ describe('DELETE /recipes/images', () => {
   })
 
   it('returns 400 when key does not start with recipes/', async () => {
-    vi.mocked(imageService.deleteImage).mockRejectedValue(new BadRequestError('Invalid image key'))
+    vi.mocked(imageService.deleteImage).mockRejectedValue(
+      new BadRequestError('INVALID_IMAGE_KEY', 'Invalid image key'),
+    )
 
     const res = await deleteRequest('other/abc-123.jpg', USER_KEY)
     const body = (await res.json()) as Record<string, any>
@@ -253,7 +258,10 @@ describe('POST /recipes/images/presign', () => {
 
   it('returns 400 when the service rejects an unsupported file type', async () => {
     vi.mocked(presignService.createPresignedUpload).mockRejectedValue(
-      new BadRequestError('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif'),
+      new BadRequestError(
+        'UNSUPPORTED_FILE_TYPE',
+        'Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif',
+      ),
     )
 
     const res = await presignRequest(

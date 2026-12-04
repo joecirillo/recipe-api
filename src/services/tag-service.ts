@@ -25,12 +25,15 @@ export async function searchTags(db: Db, query: string): Promise<NamedEntityResp
 
 export async function resolveTag(db: Db, id?: number | null, name?: string): Promise<Tag> {
   if (id == null && !name?.trim()) {
-    throw new BadRequestError('Tag request must have either an ID or a name.')
+    throw new BadRequestError(
+      'ID_OR_NAME_REQUIRED',
+      'Tag request must have either an ID or a name.',
+    )
   }
 
   if (id != null) {
     const [row] = await db.select().from(tags).where(eq(tags.id, id))
-    if (!row) throw new NotFoundError(`Tag ID not found: ${id}`)
+    if (!row) throw new NotFoundError('TAG_NOT_FOUND', `Tag ID not found: ${id}`)
     return row
   }
 

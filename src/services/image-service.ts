@@ -12,16 +12,19 @@ export async function uploadImage(
   file: File,
 ): Promise<string> {
   if (file.size === 0) {
-    throw new BadRequestError('File must not be empty')
+    throw new BadRequestError('EMPTY_FILE', 'File must not be empty')
   }
 
   if (file.size > MAX_IMAGE_SIZE) {
-    throw new BadRequestError(MAX_IMAGE_SIZE_ERROR_MESSAGE)
+    throw new BadRequestError('FILE_TOO_LARGE', MAX_IMAGE_SIZE_ERROR_MESSAGE)
   }
 
   const contentType = file.type
   if (!ALLOWED_IMAGE_TYPES.has(contentType)) {
-    throw new BadRequestError('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif')
+    throw new BadRequestError(
+      'UNSUPPORTED_FILE_TYPE',
+      'Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif',
+    )
   }
 
   const key = buildImageKey(contentType)
@@ -33,10 +36,10 @@ export async function uploadImage(
 
 export async function deleteImage(bucket: R2Bucket, key: string): Promise<void> {
   if (!key || key.trim().length === 0) {
-    throw new BadRequestError('Image key must not be empty')
+    throw new BadRequestError('INVALID_IMAGE_KEY', 'Image key must not be empty')
   }
   if (!key.startsWith('recipes/')) {
-    throw new BadRequestError('Invalid image key')
+    throw new BadRequestError('INVALID_IMAGE_KEY', 'Invalid image key')
   }
 
   await bucket.delete(key)

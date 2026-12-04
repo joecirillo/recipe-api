@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BadRequestError } from '../errors'
 
 const getSignedUrlMock = vi.fn()
 
@@ -25,15 +24,16 @@ describe('createPresignedUpload', () => {
   it('throws BadRequestError for an unsupported MIME type', async () => {
     await expect(
       createPresignedUpload(CREDENTIALS, BUCKET, 'application/pdf', 1024),
-    ).rejects.toThrow(
-      new BadRequestError('Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif'),
-    )
+    ).rejects.toMatchObject({
+      code: 'UNSUPPORTED_FILE_TYPE',
+      message: 'Unsupported file type. Allowed: jpeg, png, webp, gif, heic, heif',
+    })
     expect(getSignedUrlMock).not.toHaveBeenCalled()
   })
 
   it('throws BadRequestError for a non-positive contentLength', async () => {
-    await expect(createPresignedUpload(CREDENTIALS, BUCKET, 'image/jpeg', 0)).rejects.toThrow(
-      new BadRequestError('contentLength must be greater than 0'),
+    await expect(createPresignedUpload(CREDENTIALS, BUCKET, 'image/jpeg', 0)).rejects.toMatchObject(
+      { code: 'INVALID_CONTENT_LENGTH', message: 'contentLength must be greater than 0' },
     )
     expect(getSignedUrlMock).not.toHaveBeenCalled()
   })
@@ -41,7 +41,7 @@ describe('createPresignedUpload', () => {
   it('throws BadRequestError for contentLength exceeding 5MB', async () => {
     await expect(
       createPresignedUpload(CREDENTIALS, BUCKET, 'image/jpeg', 5 * 1024 * 1024 + 1),
-    ).rejects.toThrow(new BadRequestError('File exceeds 5MB limit'))
+    ).rejects.toMatchObject({ code: 'FILE_TOO_LARGE', message: 'File exceeds 5MB limit' })
     expect(getSignedUrlMock).not.toHaveBeenCalled()
   })
 

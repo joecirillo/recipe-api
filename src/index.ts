@@ -15,7 +15,7 @@ import { recipeRouter } from './routes/recipes'
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
 app.onError(errorHandler)
-app.notFound((c) => c.json(buildError(c, 404, 'Route not found'), 404))
+app.notFound((c) => c.json(buildError(c, 404, 'Route not found', 'ROUTE_NOT_FOUND'), 404))
 
 app.use('*', requestId())
 app.use('*', contextStorage())

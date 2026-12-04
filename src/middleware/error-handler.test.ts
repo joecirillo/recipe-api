@@ -12,25 +12,34 @@ function buildTestApp() {
   app.use(requestId(), contextStorage())
 
   app.get('/throw/not-found', () => {
-    throw new NotFoundError()
+    throw new NotFoundError('RECIPE_NOT_FOUND')
   })
   app.get('/throw/not-found-custom', () => {
-    throw new NotFoundError('Tag not found')
+    throw new NotFoundError('TAG_NOT_FOUND', 'Tag not found')
   })
   app.get('/throw/bad-request', () => {
-    throw new BadRequestError()
+    throw new BadRequestError('INVALID_ID')
   })
   app.get('/throw/bad-request-custom', () => {
-    throw new BadRequestError('Name is required')
+    throw new BadRequestError('ID_OR_NAME_REQUIRED', 'Name is required')
   })
   app.get('/throw/duplicate', () => {
     throw new DuplicateError()
   })
   app.get('/throw/duplicate-custom', () => {
-    throw new DuplicateError('Cuisine already exists')
+    throw new DuplicateError('DUPLICATE_RESOURCE', 'Cuisine already exists')
   })
   app.get('/throw/zod', () => {
     z.object({ name: z.string() }).parse({ name: 42 })
+    return new Response()
+  })
+  app.get('/throw/zod-many', () => {
+    z.object({
+      name: z.string().min(2, 'Name too short'),
+      ingredients: z.array(
+        z.object({ quantity: z.number().positive('Quantity must be positive') }),
+      ),
+    }).parse({ name: 'a', ingredients: [{ quantity: 1 }, { quantity: -1 }] })
     return new Response()
   })
   app.get('/throw/unhandled', () => {
@@ -55,6 +64,7 @@ describe('errorHandler', () => {
 
     expect(res.status).toBe(404)
     expect(body.message).toBe('Not found')
+    expect(body.code).toBe('RECIPE_NOT_FOUND')
     expect(body.path).toBe('/throw/not-found')
   })
 
@@ -64,6 +74,7 @@ describe('errorHandler', () => {
 
     expect(res.status).toBe(404)
     expect(body.message).toBe('Tag not found')
+    expect(body.code).toBe('TAG_NOT_FOUND')
   })
 
   it('maps BadRequestError to 400 with default message', async () => {
@@ -72,6 +83,7 @@ describe('errorHandler', () => {
 
     expect(res.status).toBe(400)
     expect(body.message).toBe('Bad request')
+    expect(body.code).toBe('INVALID_ID')
   })
 
   it('maps BadRequestError to 400 with custom message', async () => {
@@ -88,6 +100,7 @@ describe('errorHandler', () => {
 
     expect(res.status).toBe(409)
     expect(body.message).toBe('Data integrity violation')
+    expect(body.code).toBe('DUPLICATE_RESOURCE')
   })
 
   it('maps DuplicateError to 409 with custom message', async () => {
@@ -106,6 +119,33 @@ describe('errorHandler', () => {
     // for the `name` field; only that first issue's message is surfaced
     expect(res.status).toBe(400)
     expect(body.message).toBe('Invalid input: expected string, received number')
+    expect(body.code).toBe('VALIDATION_FAILED')
+    expect(body.errors).toEqual([
+      {
+        field: 'name',
+        code: 'INVALID_TYPE',
+        message: 'Invalid input: expected string, received number',
+      },
+    ])
+  })
+
+  it('returns one field error per invalid field with nested paths', async () => {
+    const res = await app.request('/throw/zod-many')
+    const body = (await res.json()) as Record<string, any>
+
+    expect(res.status).toBe(400)
+    expect(body.message).toBe('Name too short')
+    expect(body.errors).toEqual([
+      { field: 'name', code: 'TOO_SMALL', message: 'Name too short' },
+      { field: 'ingredients[1].quantity', code: 'TOO_SMALL', message: 'Quantity must be positive' },
+    ])
+  })
+
+  it('omits errors for non-validation failures', async () => {
+    const res = await app.request('/throw/bad-request')
+    const body = (await res.json()) as Record<string, any>
+
+    expect('errors' in body).toBe(false)
   })
 
   it('maps malformed JSON body to 400', async () => {
@@ -118,6 +158,7 @@ describe('errorHandler', () => {
 
     expect(res.status).toBe(400)
     expect(body.message).toBe('Malformed JSON in request body')
+    expect(body.code).toBe('MALFORMED_JSON')
   })
 
   describe('unhandled errors', () => {
@@ -136,6 +177,7 @@ describe('errorHandler', () => {
       const text = await res.text()
 
       expect(res.status).toBe(500)
+      expect(JSON.parse(text).code).toBe('INTERNAL_ERROR')
       expect(text).not.toContain('something broke')
       expect(text).not.toContain('stack')
     })
