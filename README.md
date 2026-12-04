@@ -10,21 +10,34 @@ Every response, including errors and `204`s, has an `X-Request-Id` header. Error
 include it as `requestId`. Clients can send their own `X-Request-Id` to correlate a request with
 their logs; it is reused when it is at most 255 characters of `A-Z`, `a-z`, `0-9`, `_`, `-` or
 `=`, and replaced with a generated UUID otherwise. Every log line the API writes includes the
-`requestId`, so a "ref" shown to a user can be searched in Workers Logs.
+`requestId`, so a "ref" shown to a user can be searched in Workers Logs. A client-supplied ID is
+used only to correlate logs: it is not checked for uniqueness, so two requests can share one.
+
+## Responses
+
+Successful responses with a body return `{ data, meta? }`. `data` is the resource or list itself;
+`meta` holds information about the response, currently only cursor `pagination`. HTTP status
+and time are carried by the status line and the `Date` header, not repeated in the body.
 
 ## Errors
 
-Every error response has a stable, machine-readable `code`. Branch on `code`, not on `message`:
-messages are for people and may be reworded.
+Errors are [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) with
+`Content-Type: application/problem+json`. `type` is always `about:blank`, so `title` is the HTTP
+reason phrase; `detail` is a human-readable explanation and `instance` is the request path. Three
+extension members are added: `code`, `requestId` and, for validation failures, `errors`.
+
+Every error has a stable, machine-readable `code`. Branch on `code`, not on `detail`: details are
+for people and may be reworded.
 
 ```json
 {
-  "timestamp": "2026-12-01T12:00:00.000Z",
+  "type": "about:blank",
+  "title": "Bad Request",
   "status": 400,
-  "message": "Recipe name must be between 2 to 150 characters.",
-  "path": "/recipes",
-  "requestId": "5631f34d-a159-4bc0-aafa-a694ec35daa9",
+  "detail": "Recipe name must be between 2 to 150 characters.",
+  "instance": "/recipes",
   "code": "VALIDATION_FAILED",
+  "requestId": "5631f34d-a159-4bc0-aafa-a694ec35daa9",
   "errors": [
     {
       "field": "name",
@@ -57,14 +70,14 @@ messages are for people and may be reworded.
 problem found for that field). `field` is the path in the request body, using dots and array
 indexes (e.g. `ingredients[1].quantity`); it is `""` when the body itself has the wrong shape.
 Field `code` is one of `INVALID_TYPE`, `TOO_SMALL`, `TOO_BIG`, `INVALID_FORMAT`, `INVALID_VALUE`
-or `INVALID` (a custom rule, such as "must have either an ID or a name"). The top-level `message`
+or `INVALID` (a custom rule, such as "must have either an ID or a name"). The top-level `detail`
 repeats the first field error's message, for clients that show a single message.
 
 The full list is the `ErrorCode` type in `src/lib/error-codes.ts`.
 
 ## Rate limiting
 
-Requests are rate limited to **60 per minute per API key**. Exceeding the limit returns a `429` response with the standard error envelope.
+Requests are rate limited to **60 per minute per API key**. Exceeding the limit returns a `429` problem response with code `RATE_LIMIT_EXCEEDED`.
 
 > **Note:** The current implementation uses an in-memory fixed window counter. This does not work correctly on Cloudflare Workers — each isolate maintains its own memory with no shared state, so the effective limit per key will be higher than 60 when requests are spread across instances. To enforce the limit globally, replace the in-memory store with a [Cloudflare Rate Limiting binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) or a Durable Object.
 
@@ -82,9 +95,6 @@ Requests are rate limited to **60 per minute per API key**. Exceeding the limit 
 
 ```json
 {
-  "timestamp": "2026-11-18T02:03:11.521Z",
-  "status": 200,
-  "message": "Recipes retrieved",
   "data": [{ "id": 12, "name": "Tacos", "imageUrl": "https://cdn.foodiesfinds.com/recipes/a.jpg" }],
   "meta": { "pagination": { "nextCursor": "eyJpZCI6MTJ9", "limit": 12 } }
 }
@@ -98,7 +108,7 @@ and `cursor`/`limit` are ignored. Paginating search is not implemented yet.
 
 `GET /recipes/random` returns one recipe picked uniformly from the whole table, in the same full
 shape as `GET /recipes/:id` (stored image keys resolved to public URLs), with no `meta`. It returns
-`404` with the standard error envelope (`"message": "No recipes found"`) when there are no recipes.
+`404` with code `NO_RECIPES_FOUND` when there are no recipes.
 Each call picks independently, so consecutive calls can return the same recipe.
 
 The pick uses `ORDER BY random() LIMIT 1`, which scans the table; switch to an id-range pick if
@@ -120,7 +130,7 @@ trigger no outbound request. The rate limit key is the **API key** (an API clien
 foodies-finds server actions all call with one server-side key, so every end user shares one 60/min bucket
 (per isolate; see the rate limiting note above).
 
-**Error codes.** Failures return the standard error envelope with one of these `code`s, all with HTTP 400:
+**Error codes.** Failures return a problem response with one of these `code`s, all with HTTP 400:
 `INVALID_URL`, `SOURCE_NOT_ALLOWED`, `FETCH_FAILED`, `SOURCE_HTTP_ERROR`, `FETCH_TIMEOUT`, `SOURCE_BLOCKED`,
 `RESPONSE_TOO_LARGE`, `UNSUPPORTED_CONTENT_TYPE`, `NO_RECIPE_FOUND`. Messages never include upstream bodies,
 resolved addresses or exception text. 401 and 429 use the shared codes in [Errors](#errors).

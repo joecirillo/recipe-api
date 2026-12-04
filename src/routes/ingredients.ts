@@ -11,9 +11,9 @@ ingredientRouter.get('/', async (c) => {
 
   if (!query || !query.trim()) {
     const data = await listIngredients(db)
-    return c.json(buildSuccess(200, 'Ingredients retrieved', data), 200)
+    return c.json(buildSuccess(data), 200)
   }
 
   const data = await searchIngredients(db, query)
-  return c.json(buildSuccess(200, 'Ingredients queried', data), 200)
+  return c.json(buildSuccess(data), 200)
 })

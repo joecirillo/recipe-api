@@ -14,8 +14,8 @@ describe('notFound', () => {
     const body = (await res.json()) as Record<string, unknown>
 
     expect(res.status).toBe(404)
-    expect(body.message).toBe('Route not found')
-    expect(body.path).toBe('/nope')
+    expect(body.detail).toBe('Route not found')
+    expect(body.instance).toBe('/nope')
     expect('data' in body).toBe(false)
   })
 })

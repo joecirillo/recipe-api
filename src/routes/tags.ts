@@ -11,9 +11,9 @@ tagRouter.get('/', async (c) => {
 
   if (!query || !query.trim()) {
     const data = await listTags(db)
-    return c.json(buildSuccess(200, 'Tags retrieved', data), 200)
+    return c.json(buildSuccess(data), 200)
   }
 
   const data = await searchTags(db, query)
-  return c.json(buildSuccess(200, 'Tags queried', data), 200)
+  return c.json(buildSuccess(data), 200)
 })

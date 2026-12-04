@@ -4,24 +4,24 @@ import { ZodError } from 'zod'
 import { ApiError } from '../errors'
 import { toFieldErrors } from '../lib/field-errors'
 import { logError } from '../lib/logger'
-import { buildError } from '../lib/response'
+import { errorResponse } from '../lib/response'
 
 export const errorHandler: ErrorHandler = (err, c) => {
   if (err instanceof ApiError) {
-    return c.json(buildError(c, err.statusCode, err.message, err.code), err.statusCode)
+    return errorResponse(c, err.statusCode, err.message, err.code)
   }
 
   if (err instanceof ZodError) {
     const message = err.issues[0]?.message ?? 'Validation error'
-    return c.json(buildError(c, 400, message, 'VALIDATION_FAILED', toFieldErrors(err)), 400)
+    return errorResponse(c, 400, message, 'VALIDATION_FAILED', toFieldErrors(err))
   }
 
   if (err instanceof SyntaxError) {
-    return c.json(buildError(c, 400, 'Malformed JSON in request body', 'MALFORMED_JSON'), 400)
+    return errorResponse(c, 400, 'Malformed JSON in request body', 'MALFORMED_JSON')
   }
 
   if (err instanceof HTTPException) {
-    return c.json(buildError(c, err.status, err.message, 'HTTP_ERROR'), err.status)
+    return errorResponse(c, err.status, err.message, 'HTTP_ERROR')
   }
 
   logError({
@@ -29,5 +29,5 @@ export const errorHandler: ErrorHandler = (err, c) => {
     error: err.message,
     stack: err.stack,
   })
-  return c.json(buildError(c, 500, 'Internal server error', 'INTERNAL_ERROR'), 500)
+  return errorResponse(c, 500, 'Internal server error', 'INTERNAL_ERROR')
 }

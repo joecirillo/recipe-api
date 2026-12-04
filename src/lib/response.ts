@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { ErrorCode } from './error-codes'
 import type { FieldError } from './field-errors'
 
@@ -12,47 +13,63 @@ export interface ResponseMeta {
 }
 
 export interface ApiSuccessResponse<T> {
-  timestamp: string
-  status: number
-  message: string
   data: T
   meta?: ResponseMeta
 }
 
-export interface ApiErrorResponse {
-  timestamp: string
+export interface ProblemDetails {
+  type: 'about:blank'
+  title: string
   status: number
-  message: string
-  path: string
-  requestId: string
+  detail: string
+  instance: string
   code: ErrorCode
+  requestId: string
   errors?: FieldError[]
 }
 
-export function buildSuccess<T>(
-  status: number,
-  message: string,
-  data: T,
-  meta?: ResponseMeta,
-): ApiSuccessResponse<T> {
-  const base = { timestamp: new Date().toISOString(), status, message, data }
-  return meta ? { ...base, meta } : base
+const STATUS_TITLES: Partial<Record<number, string>> = {
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  404: 'Not Found',
+  409: 'Conflict',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
 }
 
+const PROBLEM_HEADERS = { 'Content-Type': 'application/problem+json' }
+
+export function buildSuccess<T>(data: T, meta?: ResponseMeta): ApiSuccessResponse<T> {
+  return meta ? { data, meta } : { data }
+}
+
+// RFC 9457: with type "about:blank", title should be the status's reason phrase.
+// `code` is the machine-readable discriminator.
 export function buildError(
   c: Context,
   status: number,
-  message: string,
+  detail: string,
   code: ErrorCode,
   errors?: FieldError[],
-): ApiErrorResponse {
-  const base = {
-    timestamp: new Date().toISOString(),
+): ProblemDetails {
+  const problem: ProblemDetails = {
+    type: 'about:blank',
+    title: STATUS_TITLES[status] ?? 'Error',
     status,
-    message,
-    path: c.req.path,
-    requestId: c.get('requestId'),
+    detail,
+    instance: c.req.path,
     code,
+    requestId: c.get('requestId'),
   }
-  return errors ? { ...base, errors } : base
+  return errors ? { ...problem, errors } : problem
+}
+
+export function errorResponse(
+  c: Context,
+  status: ContentfulStatusCode,
+  detail: string,
+  code: ErrorCode,
+  errors?: FieldError[],
+): Response {
+  return c.json(buildError(c, status, detail, code, errors), status, PROBLEM_HEADERS)
 }

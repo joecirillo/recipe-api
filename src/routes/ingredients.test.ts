@@ -55,8 +55,6 @@ describe('GET /ingredients', () => {
     const res = await request('/ingredients', USER_KEY)
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.status).toBe(200)
-    expect(body.message).toBe('Ingredients retrieved')
     expect(body.data).toEqual(SAMPLE_INGREDIENTS)
     expect(vi.mocked(ingredientService.listIngredients)).toHaveBeenCalledOnce()
   })
@@ -64,8 +62,7 @@ describe('GET /ingredients', () => {
   it('returns all ingredients for empty query string', async () => {
     const res = await request('/ingredients?query=', USER_KEY)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredients retrieved')
+    expect(Object.keys((await res.json()) as object)).toEqual(['data'])
     expect(vi.mocked(ingredientService.listIngredients)).toHaveBeenCalledOnce()
     expect(vi.mocked(ingredientService.searchIngredients)).not.toHaveBeenCalled()
   })
@@ -73,8 +70,7 @@ describe('GET /ingredients', () => {
   it('returns all ingredients for whitespace-only query', async () => {
     const res = await request('/ingredients?query=   ', USER_KEY)
     expect(res.status).toBe(200)
-    const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredients retrieved')
+    expect(Object.keys((await res.json()) as object)).toEqual(['data'])
     expect(vi.mocked(ingredientService.listIngredients)).toHaveBeenCalledOnce()
     expect(vi.mocked(ingredientService.searchIngredients)).not.toHaveBeenCalled()
   })
@@ -84,7 +80,6 @@ describe('GET /ingredients', () => {
     const res = await request('/ingredients?query=gar', USER_KEY)
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredients queried')
     expect(body.data).toEqual([{ id: 1, name: 'Garlic' }])
     expect(vi.mocked(ingredientService.searchIngredients)).toHaveBeenCalledWith(
       expect.anything(),
@@ -98,7 +93,6 @@ describe('GET /ingredients', () => {
     const res = await request('/ingredients?query=zzz', USER_KEY)
     expect(res.status).toBe(200)
     const body = (await res.json()) as Record<string, any>
-    expect(body.message).toBe('Ingredients queried')
     expect(body.data).toEqual([])
   })
 

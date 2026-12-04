@@ -54,9 +54,8 @@ describe('rateLimiterMiddleware', () => {
     const res = await request(app, USER_KEY)
     const body = (await res.json()) as Record<string, any>
     expect(body.status).toBe(429)
-    expect(body.message).toBe('Rate limit exceeded')
-    expect(body.path).toBe('/recipes')
-    expect(typeof body.timestamp).toBe('string')
+    expect(body.detail).toBe('Rate limit exceeded')
+    expect(body.instance).toBe('/recipes')
   })
 
   it('tracks limits independently per API key', async () => {

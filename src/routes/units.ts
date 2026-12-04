@@ -8,5 +8,5 @@ export const unitRouter = new Hono<{ Bindings: CloudflareBindings }>()
 unitRouter.get('/', async (c) => {
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const data = await listUnits(db)
-  return c.json(buildSuccess(200, 'Units retrieved', data), 200)
+  return c.json(buildSuccess(data), 200)
 })

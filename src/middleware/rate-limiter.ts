@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
-import { buildError } from '../lib/response'
+import { errorResponse } from '../lib/response'
 
 const WINDOW_MS = 60_000
 const MAX_REQUESTS = 60
@@ -23,7 +23,7 @@ export const rateLimiterMiddleware: MiddlewareHandler = async (c, next) => {
   }
 
   if (bucket.count >= MAX_REQUESTS) {
-    return c.json(buildError(c, 429, 'Rate limit exceeded', 'RATE_LIMIT_EXCEEDED'), 429)
+    return errorResponse(c, 429, 'Rate limit exceeded', 'RATE_LIMIT_EXCEEDED')
   }
 
   bucket.count++
