@@ -38,8 +38,10 @@ export async function verifyUserToken(
 
 // Emails grant admin (ADMIN_EMAILS), so only an email the user can't fake is trusted.
 // user_metadata is writable by the user (supabase.auth.updateUser), so its email_verified flag
-// can't be relied on. app_metadata is server-controlled; provider "google" means the email came
-// from Google, which only issues verified addresses. Other sign-in methods get no email.
+// can't be relied on. app_metadata is server-controlled; provider "google" means the account was
+// created through Google, which only issues verified addresses. provider is the sign-up method,
+// not the source of the current email, so this also relies on Supabase's "Confirm email" and
+// "Secure email change" staying on: otherwise a user could switch to an unconfirmed address.
 const TRUSTED_EMAIL_PROVIDERS = new Set(['google'])
 
 function verifiedEmail(payload: Record<string, unknown>): string | null {
