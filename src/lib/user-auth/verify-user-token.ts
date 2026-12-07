@@ -5,6 +5,7 @@ import type { AuthUser } from './auth-user'
 
 const SUPABASE_AUDIENCE = 'authenticated'
 const ALLOWED_ALGORITHMS = ['ES256', 'RS256'] as const
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type VerifyUserTokenOptions = {
   issuer: string
@@ -29,7 +30,7 @@ export async function verifyUserToken(
     throw invalidToken()
   }
 
-  if (typeof payload.sub !== 'string' || payload.sub === '') {
+  if (typeof payload.sub !== 'string' || !UUID_PATTERN.test(payload.sub)) {
     throw invalidToken()
   }
   return { id: payload.sub, email: typeof payload.email === 'string' ? payload.email : null }

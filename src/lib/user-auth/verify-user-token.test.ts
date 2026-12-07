@@ -9,6 +9,8 @@ import {
 } from './test-user-tokens'
 import { verifyUserToken } from './verify-user-token'
 
+const USER_ID = '0b7c6d5e-4f3a-4b2c-8d1e-9f0a1b2c3d4e'
+
 let key: TestSigningKey
 let otherKey: TestSigningKey
 
@@ -29,9 +31,9 @@ async function expectInvalid(token: string) {
 
 describe('verifyUserToken', () => {
   it('returns the user ID and email from a valid token', async () => {
-    const token = await signTestToken(key, { sub: 'user-1', email: 'a@example.com' })
+    const token = await signTestToken(key, { sub: USER_ID, email: 'a@example.com' })
 
-    await expect(verify(token)).resolves.toEqual({ id: 'user-1', email: 'a@example.com' })
+    await expect(verify(token)).resolves.toEqual({ id: USER_ID, email: 'a@example.com' })
   })
 
   it('returns a null email when the token has none', async () => {
@@ -83,8 +85,11 @@ describe('verifyUserToken', () => {
     await expectInvalid(await signTestToken(key, { exp: Math.floor(Date.now() / 1000) - 10 }))
   })
 
-  it('rejects a token without a subject', async () => {
-    await expectInvalid(await signTestToken(key, { sub: undefined }))
+  it.each([
+    ['without a subject', undefined],
+    ['whose subject is not a UUID', 'user-1'],
+  ])('rejects a token %s', async (_, sub) => {
+    await expectInvalid(await signTestToken(key, { sub }))
   })
 
   it('rejects a token signed with a shared secret', async () => {

@@ -12,6 +12,7 @@ import { errorHandler } from './error-handler'
 import { createUserAuthMiddleware } from './user-auth'
 
 const ENV = { SUPABASE_URL: TEST_SUPABASE_URL }
+const USER_ID = '0b7c6d5e-4f3a-4b2c-8d1e-9f0a1b2c3d4e'
 
 let key: TestSigningKey
 
@@ -41,12 +42,12 @@ async function expectProblem(res: Response, code: string) {
 
 describe('userAuthMiddleware', () => {
   it('sets the user from a valid bearer token', async () => {
-    const token = await signTestToken(key, { sub: 'user-1', email: 'a@example.com' })
+    const token = await signTestToken(key, { sub: USER_ID, email: 'a@example.com' })
 
     const res = await request(buildApp(), `Bearer ${token}`)
 
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ user: { id: 'user-1', email: 'a@example.com' } })
+    expect(await res.json()).toEqual({ user: { id: USER_ID, email: 'a@example.com' } })
   })
 
   it('continues as anonymous without an Authorization header', async () => {
