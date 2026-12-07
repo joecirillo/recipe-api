@@ -33,7 +33,19 @@ export async function verifyUserToken(
   if (typeof payload.sub !== 'string' || !UUID_PATTERN.test(payload.sub)) {
     throw invalidToken()
   }
-  return { id: payload.sub, email: typeof payload.email === 'string' ? payload.email : null }
+  return { id: payload.sub, email: verifiedEmail(payload) }
+}
+
+// Only a verified email is trusted: emails grant admin (ADMIN_EMAILS), so an unverified
+// address could otherwise claim someone else's role. Supabase records verification in
+// user_metadata.email_verified (always true for Google sign-in).
+function verifiedEmail(payload: Record<string, unknown>): string | null {
+  const metadata = payload.user_metadata
+  const isVerified =
+    typeof metadata === 'object' &&
+    metadata !== null &&
+    (metadata as { email_verified?: unknown }).email_verified === true
+  return isVerified && typeof payload.email === 'string' ? payload.email : null
 }
 
 function readKeyId(token: string): string {

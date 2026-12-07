@@ -42,6 +42,16 @@ describe('verifyUserToken', () => {
     await expect(verify(token)).resolves.toMatchObject({ email: null })
   })
 
+  it.each([
+    ['is unverified', { user_metadata: { email_verified: false } }],
+    ['has no verification flag', { user_metadata: {} }],
+    ['has no user metadata', { user_metadata: undefined }],
+  ])('returns a null email when the email %s', async (_, claims) => {
+    const token = await signTestToken(key, { email: 'a@example.com', ...claims })
+
+    await expect(verify(token)).resolves.toMatchObject({ email: null })
+  })
+
   it('asks for keys by the token key ID', async () => {
     const token = await signTestToken(key)
     const requested: string[] = []

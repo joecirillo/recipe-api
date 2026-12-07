@@ -102,6 +102,19 @@ describe('PUT /users/me', () => {
     expect(vi.mocked(userService.provisionUser).mock.calls[0][1].isAdmin).toBe(true)
   })
 
+  it('does not make a listed but unverified email an admin', async () => {
+    vi.mocked(userService.provisionUser).mockResolvedValue(PROFILE)
+
+    await send('PUT', {
+      claims: { email: 'chef@example.com', user_metadata: { email_verified: false } },
+    })
+
+    expect(vi.mocked(userService.provisionUser).mock.calls[0][1]).toMatchObject({
+      user: { email: null },
+      isAdmin: false,
+    })
+  })
+
   it.each([
     ['a display name over 100 characters', JSON.stringify({ displayName: 'a'.repeat(101) })],
     ['a non-string display name', JSON.stringify({ displayName: 42 })],

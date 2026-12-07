@@ -2,6 +2,8 @@
 -- Records drizzle/0000_baseline.sql as already applied without running it:
 -- the tables it creates already exist. drizzle-orm's migrator runs every
 -- migration whose journal "when" is greater than the newest created_at here.
+-- The values below are entry 0's "when" in drizzle/meta/_journal.json and the SHA-256 of
+-- drizzle/0000_baseline.sql. Update both if the baseline is ever regenerated.
 BEGIN;
 
 CREATE SCHEMA IF NOT EXISTS drizzle;

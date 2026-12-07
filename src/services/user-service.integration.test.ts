@@ -119,6 +119,27 @@ describe.skipIf(!postgresUrl)('user provisioning against PostgreSQL', () => {
     expect(new Set(results.map((profile) => profile.id))).toEqual(new Set([user.id]))
   })
 
+  it('provisions a re-created Supabase user who reuses an email', async () => {
+    const email = `${randomUUID()}@example.com`
+    await provisionUser(db, { user: { id: randomUUID(), email }, isAdmin: false })
+    const recreated = { id: randomUUID(), email }
+
+    const profile = await provisionUser(db, { user: recreated, isAdmin: false })
+
+    expect(profile).toMatchObject({ id: recreated.id, email })
+  })
+
+  it('lets a user change to an email another row still holds', async () => {
+    const taken = `${randomUUID()}@example.com`
+    await provisionUser(db, { user: { id: randomUUID(), email: taken }, isAdmin: false })
+    const user = newUser()
+    await provisionUser(db, { user, isAdmin: false })
+
+    const profile = await provisionUser(db, { user: { ...user, email: taken }, isAdmin: false })
+
+    expect(profile.email).toBe(taken)
+  })
+
   it('reports a user that has not been provisioned', async () => {
     await expect(getUserProfile(db, randomUUID())).rejects.toMatchObject({
       code: 'USER_NOT_FOUND',

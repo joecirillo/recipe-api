@@ -19,6 +19,8 @@ export const userRouter = new Hono<{ Bindings: CloudflareBindings }>()
 
 userRouter.put('/me', async (c) => {
   const user = requireUser(c)
+  // The body is optional. Malformed JSON still throws a SyntaxError, which the error handler
+  // maps to MALFORMED_JSON.
   const rawBody = await c.req.text()
   const { displayName } = ProvisionUserSchema.parse(rawBody ? JSON.parse(rawBody) : {})
 
