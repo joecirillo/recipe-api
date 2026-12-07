@@ -9,8 +9,9 @@ Hono + Drizzle rewrite of `recipe-service` (Spring Boot), deployed on Cloudflare
 Requests carry up to two credentials, checked in this order:
 
 1. **`X-Api-Key`** (required on every route except `/health`) proves the request comes from our
-   frontend. `USER_API_KEY` is for ordinary access; `ADMIN_API_KEY` is required for
-   `DELETE /recipes/:id`. A missing or wrong key returns `401 INVALID_API_KEY`.
+   frontend. Either `USER_API_KEY` or `ADMIN_API_KEY` is accepted; neither grants any extra
+   access on its own (see [Who can write](#who-can-write)). A missing or wrong key returns
+   `401 INVALID_API_KEY`.
 2. **`Authorization: Bearer <Supabase access token>`** (optional) says which signed-in user made the
    request. The token is checked against the Supabase project's public signing keys
    (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`): it must be signed with `ES256` or `RS256`, be
@@ -21,6 +22,27 @@ Requests carry up to two credentials, checked in this order:
      It never falls back to anonymous.
    - Routes that need a user call `requireUser(c)` (`src/lib/user-auth/auth-user.ts`), which
      returns `401 SIGN_IN_REQUIRED` for anonymous requests.
+
+### Who can write
+
+Reads are public. Every write needs a signed-in user, whichever API key is sent:
+
+| Route                                                                            | Who                                                     |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `POST /recipes`                                                                  | Any signed-in user; they become the owner               |
+| `PATCH /recipes/:id`, `DELETE /recipes/:id`                                      | The recipe's owner, or an admin                         |
+| `POST /recipes/import-preview`                                                   | Any signed-in user                                      |
+| `POST /recipes/images/presign`, `POST /recipes/images`, `DELETE /recipes/images` | Any signed-in user (#121 tracks limiting image deletes) |
+| `PUT /users/me`, `GET /users/me`                                                 | The signed-in user, for themselves                      |
+
+- Anonymous requests to these routes get `401 SIGN_IN_REQUIRED`.
+- A signed-in user who isn't the owner or an admin gets `403 NOT_RECIPE_OWNER`. A recipe that
+  doesn't exist is still `404 RECIPE_NOT_FOUND`, checked first.
+- Unowned recipes (`ownerUserId: null`, including every recipe created before ownership) can only be
+  changed by admins.
+- Admin status is `users.is_admin`, set from `ADMIN_EMAILS` (see [Users](#users)).
+- Cuisines, ingredients, tags and units have no write routes of their own. They're created only as
+  part of a recipe create or update, so they follow the recipe's rules.
 
 User tokens are checked after the rate limiter, so requests with invalid tokens still count
 against the limit.
@@ -142,6 +164,7 @@ for people and may be reworded.
 | 401    | `INVALID_API_KEY`                                                                                                                        | Missing or wrong `X-Api-Key`                                                                     |
 | 401    | `INVALID_USER_TOKEN`                                                                                                                     | `Authorization` is not a valid, unexpired Supabase access token                                  |
 | 401    | `SIGN_IN_REQUIRED`                                                                                                                       | The route needs a signed-in user and no user token was sent                                      |
+| 403    | `NOT_RECIPE_OWNER`                                                                                                                       | Only the recipe's owner or an admin can change or delete it                                      |
 | 404    | `ROUTE_NOT_FOUND`                                                                                                                        | No such route                                                                                    |
 | 404    | `RECIPE_NOT_FOUND`, `NO_RECIPES_FOUND`, `CUISINE_NOT_FOUND`, `INGREDIENT_NOT_FOUND`, `TAG_NOT_FOUND`, `UNIT_NOT_FOUND`, `USER_NOT_FOUND` | A referenced resource does not exist                                                             |
 | 409    | `DUPLICATE_RESOURCE`                                                                                                                     | The write conflicts with existing data                                                           |
@@ -208,8 +231,8 @@ and returns it on every read. `sourceUrl` is set at creation only; `PATCH /recip
 **Deploy order: run `migrations/0080-recipe-source-url.sql` first, then deploy the API.** Reads now select `source_url`, so deploying the API before the column exists makes every recipe read fail. The migration is idempotent and adds a nullable column, so existing rows are untouched. Migrations are not applied automatically by the deployment workflow.
 
 **Auth and rate limiting.** The route sits behind the same app-level `X-Api-Key` middleware as every other
-route (`USER_API_KEY` or `ADMIN_API_KEY`), and both middlewares run before the handler, so rejected callers
-trigger no outbound request. The rate limit key is the **API key** (an API client, not a user or IP). The
+route (`USER_API_KEY` or `ADMIN_API_KEY`) and also requires a signed-in user (`401 SIGN_IN_REQUIRED`).
+All of these checks run before any fetch, so rejected callers trigger no outbound request. The rate limit key is the **API key** (an API client, not a user or IP). The
 foodies-finds server actions all call with one server-side key, so every end user shares one 60/min bucket
 (per isolate; see the rate limiting note above).
 
@@ -256,7 +279,7 @@ Worker secrets are injected at runtime via Cloudflare secrets (production) or `.
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DATABASE_URL`         | Postgres **direct** connection string (Supabase, port 5432) — used only by `drizzle-kit` migrations, which run outside the Worker and can't use the `HYPERDRIVE` binding |
 | `USER_API_KEY`         | API key for standard access (`X-Api-Key` header)                                                                                                                         |
-| `ADMIN_API_KEY`        | API key for admin routes (e.g. `DELETE /recipes/:id`)                                                                                                                    |
+| `ADMIN_API_KEY`        | Second accepted API key. It no longer grants admin access: admins are users listed in `ADMIN_EMAILS`. Kept so existing callers keep working; removal is #120             |
 | `ADMIN_EMAILS`         | Optional comma-separated emails that are made admins on `PUT /users/me`. A secret, so the list isn't committed                                                           |
 | `R2_ACCOUNT_ID`        | Cloudflare account ID — used to build the R2 S3-compatible endpoint                                                                                                      |
 | `R2_ACCESS_KEY_ID`     | R2 API token access key ID, scoped to the `recipe-images` bucket                                                                                                         |

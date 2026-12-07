@@ -5,6 +5,7 @@ export type ErrorCode =
   | 'INVALID_API_KEY'
   | 'INVALID_USER_TOKEN'
   | 'SIGN_IN_REQUIRED'
+  | 'NOT_RECIPE_OWNER'
   | 'RATE_LIMIT_EXCEEDED'
   | 'INTERNAL_ERROR'
   | 'HTTP_ERROR'
