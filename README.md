@@ -290,15 +290,33 @@ Drizzle does not automatically load Wrangler's `.dev.vars`. Use the wrappers bel
 which run Node with `--env-file=.dev.vars` and read `DATABASE_URL` from it:
 
 ```bash
-pnpm db:introspect  # inspect the configured DB and write schema files
-pnpm db:generate    # generate migration files from schema changes
-pnpm db:push        # apply schema changes directly to the configured DB
+pnpm db:generate --name <change>  # write drizzle/NNNN_<change>.sql from schema changes
+pnpm db:migrate                   # apply pending drizzle/ migrations to the configured DB
 ```
 
 An existing shell `DATABASE_URL` takes precedence over the env file. Confirm that the
-target is the intended development database before introspection or schema changes.
-`db:push` applies a schema diff directly; it does not execute the SQL migration files
-created by `db:generate`. Do not run these commands as part of routine validation.
+target is the intended development database before applying anything. Do not run these
+commands as part of routine validation.
+
+### Migrations
+
+Schema changes are made in `src/db/schema/*`, turned into SQL with `pnpm db:generate`, reviewed
+in the pull request, and applied with `pnpm db:migrate`. Apply a migration to production
+**before** merging the code that uses it: merging to `main` deploys the Worker, but does not run
+migrations.
+
+- `drizzle/0000_baseline.sql` describes the tables that existed before drizzle-kit managed
+  migrations. Don't run it. On each existing database, run
+  `psql "$DATABASE_URL" -f migrations/0097-mark-drizzle-baseline.sql` once before the first
+  `pnpm db:migrate`; it records the baseline as applied.
+- drizzle-orm's migrator only runs migrations whose journal `when` is later than the newest one
+  already applied, and skips older ones without an error. If another branch's migration was
+  applied after yours was generated, delete yours and generate it again before merging.
+- `migrations/` holds the hand-written SQL from before the baseline (`0080`, `0084`), kept for
+  history.
+- Avoid `pnpm db:push` and `pnpm db:introspect`: drizzle-kit 0.31.10 crashes while reading this
+  database's schema (#88). `db:generate` and `db:migrate` don't read the schema, so they are not
+  affected.
 
 ## Coding agents
 
