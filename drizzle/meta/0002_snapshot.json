@@ -1,6 +1,6 @@
 {
-  "id": "5dc75249-70da-44e3-b998-13789c794014",
-  "prevId": "8e0c8030-b6bd-4154-b841-b4f56f37d861",
+  "id": "7bb78b2a-6e9b-4e6f-92f9-8e32688168b2",
+  "prevId": "9e911bc8-c408-4ef9-a40c-ba0e9b444327",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -575,15 +575,7 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "users_email_unique": {
-          "name": "users_email_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
