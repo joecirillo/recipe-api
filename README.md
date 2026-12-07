@@ -59,8 +59,12 @@ ID. Both routes require a user token (`401 SIGN_IN_REQUIRED` without one).
 }
 ```
 
-`isAdmin` becomes `true` when the user's email is in `ADMIN_EMAILS` (comma-separated, compared
-case-insensitively). It is never set back to `false` automatically: removing an email from the
+`email` is the token's email only when Supabase marks it verified
+(`user_metadata.email_verified`, always true for Google sign-in); otherwise it is `null`. It isn't
+unique: a Supabase user deleted and re-created with the same email gets a new row.
+
+`isAdmin` becomes `true` when the user's verified email is in `ADMIN_EMAILS` (comma-separated,
+compared case-insensitively). It is never set back to `false` automatically: removing an email from the
 list doesn't revoke admin. To revoke it, update the row directly:
 `UPDATE recipeservice.users SET is_admin = false WHERE email = '…';`
 

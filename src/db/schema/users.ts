@@ -6,7 +6,9 @@ const recipeservice = pgSchema('recipeservice')
 // which Supabase manages.
 export const users = recipeservice.table('users', {
   id: uuid('id').primaryKey(),
-  email: varchar('email', { length: 320 }).unique(),
+  // Not unique: a Supabase user deleted and re-created with the same email gets a new ID,
+  // and its old row stays behind. Supabase itself keeps live emails unique.
+  email: varchar('email', { length: 320 }),
   displayName: varchar('display_name', { length: 100 }),
   isAdmin: boolean('is_admin').notNull().default(false),
   createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
