@@ -12,6 +12,7 @@ import { tagRouter } from './routes/tags'
 import { unitRouter } from './routes/units'
 import { imageRouter } from './routes/images'
 import { recipeRouter } from './routes/recipes'
+import { userRouter } from './routes/users'
 
 const app = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -33,5 +34,6 @@ app.route('/tags', tagRouter)
 app.route('/units', unitRouter)
 app.route('/recipes/images', imageRouter)
 app.route('/recipes', recipeRouter)
+app.route('/users', userRouter)
 
 export default app

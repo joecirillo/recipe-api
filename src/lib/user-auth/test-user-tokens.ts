@@ -30,6 +30,7 @@ export function signTestToken(
     {
       sub: '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d',
       email: 'cook@example.com',
+      app_metadata: { provider: 'google', providers: ['google'] },
       iss: TEST_ISSUER,
       aud: 'authenticated',
       iat: nowSeconds,

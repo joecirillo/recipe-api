@@ -4,3 +4,4 @@ dist
 .wrangler
 *.jsonc
 .claude/settings.local.json
+drizzle/meta

@@ -33,6 +33,47 @@ missing or invalid `SUPABASE_URL` also returns `500` and logs which variable is 
 requires the Supabase project to use asymmetric JWT signing keys; tokens signed with the legacy
 shared secret (`HS256`) are rejected.
 
+## Users
+
+Signed-in users get an app-side profile row in `recipeservice.users`, keyed by their Supabase user
+ID. Both routes require a user token (`401 SIGN_IN_REQUIRED` without one).
+
+- **`PUT /users/me`** creates or updates the caller's profile from their token and returns it.
+  Call it after every sign-in (foodies-finds does this in `/auth/callback`). The body is optional:
+  `{ "displayName"?: string }` (trimmed, at most 100 characters). An omitted or blank
+  `displayName` keeps the stored one. Repeating the call with unchanged details changes nothing,
+  including `updatedAt`, and concurrent first calls are safe.
+- **`GET /users/me`** returns the stored profile, or `404 USER_NOT_FOUND` if `PUT /users/me` hasn't
+  been called yet.
+
+```json
+{
+  "data": {
+    "id": "0b7c6d5e-4f3a-4b2c-8d1e-9f0a1b2c3d4e",
+    "email": "cook@example.com",
+    "displayName": "Ada",
+    "isAdmin": false,
+    "createdAt": "2026-12-07T01:15:54.708Z",
+    "updatedAt": "2026-12-07T01:15:54.708Z"
+  }
+}
+```
+
+`email` is the token's email only when the user signed in with Google (`app_metadata.provider`,
+which users can't change); otherwise it is `null`, and the stored email is cleared on the next
+`PUT /users/me`. `user_metadata.email_verified` is not used because users can edit
+`user_metadata` themselves. The email isn't unique: a Supabase user deleted and re-created with
+the same email gets a new row. If another sign-in method is added, extend
+`TRUSTED_EMAIL_PROVIDERS` in `src/lib/user-auth/verify-user-token.ts` only for providers that
+verify emails. `provider` is the sign-up method, not the source of the current email, so keep
+Supabase's **Confirm email** and **Secure email change** settings on (both are on by default);
+with them off, a Google user could change to an unconfirmed address that matches `ADMIN_EMAILS`.
+
+`isAdmin` becomes `true` when the user's trusted email is in `ADMIN_EMAILS` (comma-separated,
+compared case-insensitively). It is never set back to `false` automatically: removing an email from the
+list doesn't revoke admin. To revoke it, update the row directly:
+`UPDATE recipeservice.users SET is_admin = false WHERE email = '…';`
+
 ## Request IDs
 
 Every response, including errors and `204`s, has an `X-Request-Id` header. Error bodies also
@@ -78,24 +119,24 @@ for people and may be reworded.
 }
 ```
 
-| Status | Code                                                                                                                   | When                                                                                             |
-| ------ | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 400    | `VALIDATION_FAILED`                                                                                                    | The request body failed validation; see `errors`                                                 |
-| 400    | `MALFORMED_JSON`                                                                                                       | The request body is not valid JSON                                                               |
-| 400    | `INVALID_ID`                                                                                                           | A recipe ID path parameter or `tagId`/`cuisineId`/`ingredientId` query parameter is not a number |
-| 400    | `INVALID_CURSOR`, `INVALID_LIMIT`                                                                                      | Bad pagination parameters on `GET /recipes`                                                      |
-| 400    | `ID_OR_NAME_REQUIRED`                                                                                                  | A nested cuisine, ingredient or tag has neither `id` nor `name`                                  |
-| 400    | `EMPTY_FILE`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_CONTENT_LENGTH`, `INVALID_IMAGE_KEY`                 | Image upload, presign or delete rejected                                                         |
-| 400    | Recipe import codes                                                                                                    | See [Recipe import preview](#recipe-import-preview)                                              |
-| 401    | `INVALID_API_KEY`                                                                                                      | Missing or wrong `X-Api-Key`                                                                     |
-| 401    | `INVALID_USER_TOKEN`                                                                                                   | `Authorization` is not a valid, unexpired Supabase access token                                  |
-| 401    | `SIGN_IN_REQUIRED`                                                                                                     | The route needs a signed-in user and no user token was sent                                      |
-| 404    | `ROUTE_NOT_FOUND`                                                                                                      | No such route                                                                                    |
-| 404    | `RECIPE_NOT_FOUND`, `NO_RECIPES_FOUND`, `CUISINE_NOT_FOUND`, `INGREDIENT_NOT_FOUND`, `TAG_NOT_FOUND`, `UNIT_NOT_FOUND` | A referenced resource does not exist                                                             |
-| 409    | `DUPLICATE_RESOURCE`                                                                                                   | The write conflicts with existing data                                                           |
-| 429    | `RATE_LIMIT_EXCEEDED`                                                                                                  | See [Rate limiting](#rate-limiting)                                                              |
-| 500    | `INTERNAL_ERROR`                                                                                                       | Unexpected failure; report the `requestId`                                                       |
-| varies | `HTTP_ERROR`                                                                                                           | A framework-level HTTP error                                                                     |
+| Status | Code                                                                                                                                     | When                                                                                             |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 400    | `VALIDATION_FAILED`                                                                                                                      | The request body failed validation; see `errors`                                                 |
+| 400    | `MALFORMED_JSON`                                                                                                                         | The request body is not valid JSON                                                               |
+| 400    | `INVALID_ID`                                                                                                                             | A recipe ID path parameter or `tagId`/`cuisineId`/`ingredientId` query parameter is not a number |
+| 400    | `INVALID_CURSOR`, `INVALID_LIMIT`                                                                                                        | Bad pagination parameters on `GET /recipes`                                                      |
+| 400    | `ID_OR_NAME_REQUIRED`                                                                                                                    | A nested cuisine, ingredient or tag has neither `id` nor `name`                                  |
+| 400    | `EMPTY_FILE`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_CONTENT_LENGTH`, `INVALID_IMAGE_KEY`                                   | Image upload, presign or delete rejected                                                         |
+| 400    | Recipe import codes                                                                                                                      | See [Recipe import preview](#recipe-import-preview)                                              |
+| 401    | `INVALID_API_KEY`                                                                                                                        | Missing or wrong `X-Api-Key`                                                                     |
+| 401    | `INVALID_USER_TOKEN`                                                                                                                     | `Authorization` is not a valid, unexpired Supabase access token                                  |
+| 401    | `SIGN_IN_REQUIRED`                                                                                                                       | The route needs a signed-in user and no user token was sent                                      |
+| 404    | `ROUTE_NOT_FOUND`                                                                                                                        | No such route                                                                                    |
+| 404    | `RECIPE_NOT_FOUND`, `NO_RECIPES_FOUND`, `CUISINE_NOT_FOUND`, `INGREDIENT_NOT_FOUND`, `TAG_NOT_FOUND`, `UNIT_NOT_FOUND`, `USER_NOT_FOUND` | A referenced resource does not exist                                                             |
+| 409    | `DUPLICATE_RESOURCE`                                                                                                                     | The write conflicts with existing data                                                           |
+| 429    | `RATE_LIMIT_EXCEEDED`                                                                                                                    | See [Rate limiting](#rate-limiting)                                                              |
+| 500    | `INTERNAL_ERROR`                                                                                                                         | Unexpected failure; report the `requestId`                                                       |
+| varies | `HTTP_ERROR`                                                                                                                             | A framework-level HTTP error                                                                     |
 
 `errors` is present only with `VALIDATION_FAILED`. It has one entry per invalid field (the first
 problem found for that field). `field` is the path in the request body, using dots and array
@@ -205,6 +246,7 @@ Worker secrets are injected at runtime via Cloudflare secrets (production) or `.
 | `DATABASE_URL`         | Postgres **direct** connection string (Supabase, port 5432) — used only by `drizzle-kit` migrations, which run outside the Worker and can't use the `HYPERDRIVE` binding |
 | `USER_API_KEY`         | API key for standard access (`X-Api-Key` header)                                                                                                                         |
 | `ADMIN_API_KEY`        | API key for admin routes (e.g. `DELETE /recipes/:id`)                                                                                                                    |
+| `ADMIN_EMAILS`         | Optional comma-separated emails that are made admins on `PUT /users/me`. A secret, so the list isn't committed                                                           |
 | `R2_ACCOUNT_ID`        | Cloudflare account ID — used to build the R2 S3-compatible endpoint                                                                                                      |
 | `R2_ACCESS_KEY_ID`     | R2 API token access key ID, scoped to the `recipe-images` bucket                                                                                                         |
 | `R2_SECRET_ACCESS_KEY` | R2 API token secret access key                                                                                                                                           |
@@ -290,15 +332,33 @@ Drizzle does not automatically load Wrangler's `.dev.vars`. Use the wrappers bel
 which run Node with `--env-file=.dev.vars` and read `DATABASE_URL` from it:
 
 ```bash
-pnpm db:introspect  # inspect the configured DB and write schema files
-pnpm db:generate    # generate migration files from schema changes
-pnpm db:push        # apply schema changes directly to the configured DB
+pnpm db:generate --name <change>  # write drizzle/NNNN_<change>.sql from schema changes
+pnpm db:migrate                   # apply pending drizzle/ migrations to the configured DB
 ```
 
 An existing shell `DATABASE_URL` takes precedence over the env file. Confirm that the
-target is the intended development database before introspection or schema changes.
-`db:push` applies a schema diff directly; it does not execute the SQL migration files
-created by `db:generate`. Do not run these commands as part of routine validation.
+target is the intended development database before applying anything. Do not run these
+commands as part of routine validation.
+
+### Migrations
+
+Schema changes are made in `src/db/schema/*`, turned into SQL with `pnpm db:generate`, reviewed
+in the pull request, and applied with `pnpm db:migrate`. Apply a migration to production
+**before** merging the code that uses it: merging to `main` deploys the Worker, but does not run
+migrations.
+
+- `drizzle/0000_baseline.sql` describes the tables that existed before drizzle-kit managed
+  migrations. Don't run it. On each existing database, run
+  `psql "$DATABASE_URL" -f migrations/0097-mark-drizzle-baseline.sql` once before the first
+  `pnpm db:migrate`; it records the baseline as applied.
+- drizzle-orm's migrator only runs migrations whose journal `when` is later than the newest one
+  already applied, and skips older ones without an error. If another branch's migration was
+  applied after yours was generated, delete yours and generate it again before merging.
+- `migrations/` holds the hand-written SQL from before the baseline (`0080`, `0084`), kept for
+  history.
+- Avoid `pnpm db:push` and `pnpm db:introspect`: drizzle-kit 0.31.10 crashes while reading this
+  database's schema (#88). `db:generate` and `db:migrate` don't read the schema, so they are not
+  affected.
 
 ## Coding agents
 

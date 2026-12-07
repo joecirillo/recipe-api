@@ -24,6 +24,7 @@ interface CloudflareBindings {
   R2_PUBLIC_URL: string
   R2_BUCKET_NAME: string
   SUPABASE_URL: string
+  ADMIN_EMAILS?: string
   IMPORT_ALLOWED_HOSTS?: string
   R2_ACCOUNT_ID: string
   R2_ACCESS_KEY_ID: string
