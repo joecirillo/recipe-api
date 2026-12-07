@@ -77,6 +77,15 @@ describe.skipIf(!postgresUrl)('user provisioning against PostgreSQL', () => {
     expect(second.updatedAt > first.updatedAt).toBe(true)
   })
 
+  it('clears the stored email when the token no longer carries a trusted one', async () => {
+    const user = newUser()
+    await provisionUser(db, { user, isAdmin: false })
+
+    const profile = await provisionUser(db, { user: { ...user, email: null }, isAdmin: false })
+
+    expect(profile.email).toBeNull()
+  })
+
   it('keeps the stored display name when the request omits one', async () => {
     const user = newUser()
     await provisionUser(db, { user, displayName: 'Ada', isAdmin: false })

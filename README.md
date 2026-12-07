@@ -59,11 +59,15 @@ ID. Both routes require a user token (`401 SIGN_IN_REQUIRED` without one).
 }
 ```
 
-`email` is the token's email only when Supabase marks it verified
-(`user_metadata.email_verified`, always true for Google sign-in); otherwise it is `null`. It isn't
-unique: a Supabase user deleted and re-created with the same email gets a new row.
+`email` is the token's email only when the user signed in with Google (`app_metadata.provider`,
+which users can't change); otherwise it is `null`, and the stored email is cleared on the next
+`PUT /users/me`. `user_metadata.email_verified` is not used because users can edit
+`user_metadata` themselves. The email isn't unique: a Supabase user deleted and re-created with
+the same email gets a new row. If another sign-in method is added, extend
+`TRUSTED_EMAIL_PROVIDERS` in `src/lib/user-auth/verify-user-token.ts` only for providers that
+verify emails.
 
-`isAdmin` becomes `true` when the user's verified email is in `ADMIN_EMAILS` (comma-separated,
+`isAdmin` becomes `true` when the user's trusted email is in `ADMIN_EMAILS` (comma-separated,
 compared case-insensitively). It is never set back to `false` automatically: removing an email from the
 list doesn't revoke admin. To revoke it, update the row directly:
 `UPDATE recipeservice.users SET is_admin = false WHERE email = '…';`
