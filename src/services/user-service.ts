@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm'
 import { createDb } from '../db/client'
 import { users, type User } from '../db/schema/users'
 import { NotFoundError } from '../errors'
+import type { RecipeActor } from '../lib/recipe-permissions'
 import type { AuthUser } from '../lib/user-auth/auth-user'
 
 type Db = ReturnType<typeof createDb>
@@ -67,6 +68,11 @@ export async function ensureUserRow(db: Db, user: AuthUser): Promise<void> {
     .insert(users)
     .values({ id: user.id, email: user.email })
     .onConflictDoNothing({ target: users.id })
+}
+
+export async function loadRecipeActor(db: Db, user: AuthUser): Promise<RecipeActor> {
+  const [row] = await db.select({ isAdmin: users.isAdmin }).from(users).where(eq(users.id, user.id))
+  return { userId: user.id, isAdmin: row?.isAdmin ?? false }
 }
 
 export async function getUserProfile(db: Db, id: string): Promise<UserProfile> {

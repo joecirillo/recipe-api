@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { z } from 'zod'
 import { BadRequestError } from '../errors'
 import { buildSuccess } from '../lib/response'
+import { requireUser } from '../lib/user-auth/auth-user'
 import { requestLogger } from '../middleware/request-logger'
 import { deleteImage, uploadImage } from '../services/image-service'
 import { createPresignedUpload } from '../services/presign-service'
@@ -16,6 +17,7 @@ const PresignRequestSchema = z.object({
 // Deprecated: server-mediated upload. Use POST /presign instead — the client
 // uploads directly to R2 and this endpoint will be removed once callers migrate.
 imageRouter.post('/', requestLogger('image upload'), async (c) => {
+  requireUser(c)
   const formData = await c.req.formData()
   const file = formData.get('file')
 
@@ -30,6 +32,7 @@ imageRouter.post('/', requestLogger('image upload'), async (c) => {
 })
 
 imageRouter.post('/presign', requestLogger('image presign'), async (c) => {
+  requireUser(c)
   const body = await c.req.json()
   const { contentType, contentLength } = PresignRequestSchema.parse(body)
 
@@ -49,6 +52,7 @@ imageRouter.post('/presign', requestLogger('image presign'), async (c) => {
 })
 
 imageRouter.delete('/', requestLogger('image delete'), async (c) => {
+  requireUser(c)
   const key = c.req.query('key') ?? ''
   await deleteImage(c.env.IMAGE_BUCKET, key)
   return c.body(null, 204)

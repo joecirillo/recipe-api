@@ -1,7 +1,7 @@
 import type { ErrorCode } from './lib/error-codes'
 
 export abstract class ApiError extends Error {
-  abstract readonly statusCode: 400 | 401 | 404 | 409
+  abstract readonly statusCode: 400 | 401 | 403 | 404 | 409
 
   constructor(
     readonly code: ErrorCode,
@@ -17,6 +17,15 @@ export class UnauthorizedError extends ApiError {
   constructor(code: ErrorCode, message = 'Unauthorized') {
     super(code, message)
     this.name = 'UnauthorizedError'
+  }
+}
+
+export class ForbiddenError extends ApiError {
+  readonly statusCode = 403
+
+  constructor(code: ErrorCode, message = 'Forbidden') {
+    super(code, message)
+    this.name = 'ForbiddenError'
   }
 }
 

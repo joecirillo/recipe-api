@@ -8,6 +8,7 @@ import * as schema from '../db/schema'
 import { createRecipe, getRecipe, updateRecipe } from './recipe-service'
 
 const postgresUrl = process.env.RECIPE_TEST_POSTGRES_URL
+const ADMIN = { userId: '00000000-0000-4000-8000-000000000000', isAdmin: true }
 
 describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () => {
   const databaseName = `recipe_measurements_${randomUUID().replaceAll('-', '')}`
@@ -109,6 +110,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
         { ingredients: recipeInput(200, unitId).ingredients },
         bucket,
         '',
+        ADMIN,
       )
       const updated = await updateRecipe(
         db,
@@ -116,10 +118,11 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
         { ingredients: input.ingredients },
         bucket,
         '',
+        ADMIN,
       )
       expect(updated.ingredients).toMatchObject([expected])
       expect((await getRecipe(db, created.id)).ingredients).toEqual(updated.ingredients)
-      await updateRecipe(db, created.id, { name: 'Renamed recipe' }, bucket, '')
+      await updateRecipe(db, created.id, { name: 'Renamed recipe' }, bucket, '', ADMIN)
       expect((await getRecipe(db, created.id)).ingredients).toEqual(updated.ingredients)
     },
   )
@@ -153,6 +156,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
       { ingredients: input.ingredients },
       {} as R2Bucket,
       '',
+      ADMIN,
     )
     expect(updated.ingredients).toHaveLength(2)
     expect(updated.ingredients).toEqual(expect.arrayContaining(read.ingredients))
@@ -170,6 +174,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
         },
         {} as R2Bucket,
         '',
+        ADMIN,
       ),
     ).rejects.toThrow()
     expect((await getRecipe(db, measuredRecipeId)).ingredients).toEqual(before.ingredients)
@@ -186,6 +191,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
         },
         {} as R2Bucket,
         '',
+        ADMIN,
       ),
     ).rejects.toThrow('Unit ID not found: 999999')
     expect((await getRecipe(db, measuredRecipeId)).ingredients).toEqual(before.ingredients)

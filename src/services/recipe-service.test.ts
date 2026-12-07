@@ -349,6 +349,8 @@ const CREATE_RECIPE_INPUT: Parameters<typeof createRecipe>[1] = {
   author: '',
 }
 
+const ADMIN_ACTOR = { userId: '00000000-0000-4000-8000-000000000000', isAdmin: true }
+
 describe('createRecipe', () => {
   it('inserts null, not undefined, when imageUrl is omitted', async () => {
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
@@ -420,6 +422,7 @@ describe('updateRecipe', () => {
       },
       makeBucket(),
       PUBLIC_URL,
+      ADMIN_ACTOR,
     )
     const [ingredientValues] = valuesFor(insertedValues, recipeIngredients)
     const [stepValues] = valuesFor(insertedValues, recipeInstructionSteps)
@@ -429,37 +432,51 @@ describe('updateRecipe', () => {
 
   it('normalizes the recipe name to title case when present', async () => {
     const { db, updatedValues } = makeRecipeDb(RECIPE_ROW)
-    await updateRecipe(db, 1, { name: 'creamy TOMATO soup' }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(db, 1, { name: 'creamy TOMATO soup' }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     expect(updatedValues[0].name).toBe('Creamy Tomato Soup')
   })
 
   it('clears description to empty string, not null, when set to null', async () => {
     const { db, updatedValues } = makeRecipeDb(RECIPE_ROW)
-    await updateRecipe(db, 1, { description: null }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(db, 1, { description: null }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     expect(updatedValues[0].description).toBe('')
   })
 
   it('does not delete an image when imageUrl is omitted', async () => {
     const { db } = makeRecipeDb({ ...RECIPE_ROW, imageUrl: 'recipes/old.jpg' })
-    await updateRecipe(db, 1, { name: 'New Name' }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(db, 1, { name: 'New Name' }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
 
   it('does not delete the old image when imageUrl is cleared to null', async () => {
     const { db } = makeRecipeDb({ ...RECIPE_ROW, imageUrl: 'recipes/old.jpg' })
-    await updateRecipe(db, 1, { imageUrl: null }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(db, 1, { imageUrl: null }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
 
   it('does not delete anything when there was no previous image', async () => {
     const { db } = makeRecipeDb({ ...RECIPE_ROW, imageUrl: null })
-    await updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(
+      db,
+      1,
+      { imageUrl: 'recipes/new.jpg' },
+      makeBucket(),
+      PUBLIC_URL,
+      ADMIN_ACTOR,
+    )
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
 
   it('does not delete the old image when the new imageUrl is unchanged', async () => {
     const { db } = makeRecipeDb({ ...RECIPE_ROW, imageUrl: 'recipes/same.jpg' })
-    await updateRecipe(db, 1, { imageUrl: 'recipes/same.jpg' }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(
+      db,
+      1,
+      { imageUrl: 'recipes/same.jpg' },
+      makeBucket(),
+      PUBLIC_URL,
+      ADMIN_ACTOR,
+    )
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
 
@@ -468,7 +485,7 @@ describe('updateRecipe', () => {
     vi.mocked(deleteImage).mockResolvedValue(undefined)
     const bucket = makeBucket()
 
-    await updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, bucket, PUBLIC_URL)
+    await updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, bucket, PUBLIC_URL, ADMIN_ACTOR)
 
     expect(vi.mocked(deleteImage)).toHaveBeenCalledWith(bucket, 'recipes/old.jpg')
   })
@@ -480,7 +497,14 @@ describe('updateRecipe', () => {
     })
     vi.mocked(deleteImage).mockResolvedValue(undefined)
 
-    await updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(
+      db,
+      1,
+      { imageUrl: 'recipes/new.jpg' },
+      makeBucket(),
+      PUBLIC_URL,
+      ADMIN_ACTOR,
+    )
 
     expect(vi.mocked(deleteImage)).toHaveBeenCalledWith(expect.anything(), 'recipes/legacy.jpg')
   })
@@ -490,7 +514,7 @@ describe('updateRecipe', () => {
     vi.mocked(db.transaction).mockRejectedValueOnce(new Error('db error'))
 
     await expect(
-      updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, makeBucket(), PUBLIC_URL),
+      updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR),
     ).rejects.toThrow('db error')
 
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
@@ -502,7 +526,14 @@ describe('updateRecipe', () => {
     const { db } = makeRecipeDb({ ...RECIPE_ROW, imageUrl: 'recipes/old.jpg' })
     vi.mocked(deleteImage).mockRejectedValue(new Error('R2 unavailable'))
 
-    const promise = updateRecipe(db, 1, { imageUrl: 'recipes/new.jpg' }, makeBucket(), PUBLIC_URL)
+    const promise = updateRecipe(
+      db,
+      1,
+      { imageUrl: 'recipes/new.jpg' },
+      makeBucket(),
+      PUBLIC_URL,
+      ADMIN_ACTOR,
+    )
     await vi.runAllTimersAsync()
     await expect(promise).resolves.toBeDefined()
 
@@ -520,15 +551,21 @@ function makeBucket() {
   return {} as unknown as R2Bucket
 }
 
-function makeDeleteDb(row: { id: number; imageUrl: string | null } | undefined) {
+function makeDeleteDb(
+  row: { id: number; imageUrl: string | null } | undefined,
+  existingRow: { id: number } | undefined = undefined,
+) {
   return {
     delete: vi.fn(() => ({
       where: vi.fn(() => ({
         returning: vi.fn().mockResolvedValue(row ? [row] : []),
       })),
     })),
+    query: { recipes: { findFirst: vi.fn().mockResolvedValue(existingRow) } },
   } as unknown as Parameters<typeof deleteRecipe>[0]
 }
+
+const NON_OWNER_ACTOR = { userId: '0b7c6d5e-4f3a-4b2c-8d1e-9f0a1b2c3d4e', isAdmin: false }
 
 describe('deleteRecipe', () => {
   beforeEach(() => {
@@ -538,17 +575,28 @@ describe('deleteRecipe', () => {
   it('throws NotFoundError when no row is deleted', async () => {
     const db = makeDeleteDb(undefined)
 
-    await expect(deleteRecipe(db, 999, makeBucket(), PUBLIC_URL)).rejects.toMatchObject({
+    await expect(
+      deleteRecipe(db, 999, makeBucket(), PUBLIC_URL, ADMIN_ACTOR),
+    ).rejects.toMatchObject({
       code: 'RECIPE_NOT_FOUND',
       message: 'Recipe not found with id: 999',
     })
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
 
+  it('throws NOT_RECIPE_OWNER when the recipe exists but the actor may not delete it', async () => {
+    const db = makeDeleteDb(undefined, { id: 1 })
+
+    await expect(
+      deleteRecipe(db, 1, makeBucket(), PUBLIC_URL, NON_OWNER_ACTOR),
+    ).rejects.toMatchObject({ code: 'NOT_RECIPE_OWNER', statusCode: 403 })
+    expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
+  })
+
   it('skips image deletion when the recipe has no imageUrl', async () => {
     const db = makeDeleteDb({ id: 1, imageUrl: null })
 
-    await deleteRecipe(db, 1, makeBucket(), PUBLIC_URL)
+    await deleteRecipe(db, 1, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
 
     expect(vi.mocked(deleteImage)).not.toHaveBeenCalled()
   })
@@ -558,7 +606,7 @@ describe('deleteRecipe', () => {
     vi.mocked(deleteImage).mockResolvedValue(undefined)
     const bucket = makeBucket()
 
-    await deleteRecipe(db, 1, bucket, PUBLIC_URL)
+    await deleteRecipe(db, 1, bucket, PUBLIC_URL, ADMIN_ACTOR)
 
     expect(vi.mocked(deleteImage)).toHaveBeenCalledWith(bucket, 'recipes/abc-123.jpg')
   })
@@ -567,7 +615,7 @@ describe('deleteRecipe', () => {
     const db = makeDeleteDb({ id: 1, imageUrl: `${PUBLIC_URL}/recipes/legacy.jpg` })
     vi.mocked(deleteImage).mockResolvedValue(undefined)
 
-    await deleteRecipe(db, 1, makeBucket(), PUBLIC_URL)
+    await deleteRecipe(db, 1, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
 
     expect(vi.mocked(deleteImage)).toHaveBeenCalledWith(expect.anything(), 'recipes/legacy.jpg')
   })
@@ -580,7 +628,7 @@ describe('deleteRecipe', () => {
       .mockRejectedValueOnce(new Error('R2 unavailable'))
       .mockResolvedValueOnce(undefined)
 
-    const promise = deleteRecipe(db, 1, makeBucket(), PUBLIC_URL)
+    const promise = deleteRecipe(db, 1, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     await vi.runAllTimersAsync()
     await promise
 
@@ -594,7 +642,7 @@ describe('deleteRecipe', () => {
     const db = makeDeleteDb({ id: 1, imageUrl: 'recipes/abc-123.jpg' })
     vi.mocked(deleteImage).mockRejectedValue(new Error('R2 unavailable'))
 
-    const promise = deleteRecipe(db, 1, makeBucket(), PUBLIC_URL)
+    const promise = deleteRecipe(db, 1, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     await vi.runAllTimersAsync()
     await expect(promise).resolves.toBeUndefined()
 
@@ -631,7 +679,7 @@ describe.each(['create', 'update'] as const)('%s nullable ingredient measurement
     const result =
       operation === 'create'
         ? await createRecipe(db, { ...CREATE_RECIPE_INPUT, ingredients }, null)
-        : await updateRecipe(db, 1, { ingredients }, makeBucket(), PUBLIC_URL)
+        : await updateRecipe(db, 1, { ingredients }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     expect(valuesFor(insertedValues, recipeIngredients)).toEqual([
       {
         recipeId: 1,
@@ -665,7 +713,7 @@ describe.each(['create', 'update'] as const)('%s nullable ingredient measurement
     const save =
       operation === 'create'
         ? createRecipe(db, { ...CREATE_RECIPE_INPUT, ingredients }, null)
-        : updateRecipe(db, 1, { ingredients }, makeBucket(), PUBLIC_URL)
+        : updateRecipe(db, 1, { ingredients }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     await expect(save).rejects.toThrow('Unit ID not found: 999')
     expect(valuesFor(insertedValues, recipeIngredients)).toEqual([])
   })
@@ -717,7 +765,7 @@ describe('getRecipe nullable measurements', () => {
 
   it('leaves ingredient relations untouched when PATCH omits ingredients', async () => {
     const { db, tx, insertedValues } = makeRecipeDb(RECIPE_ROW)
-    await updateRecipe(db, 1, { name: 'New Name' }, makeBucket(), PUBLIC_URL)
+    await updateRecipe(db, 1, { name: 'New Name' }, makeBucket(), PUBLIC_URL, ADMIN_ACTOR)
     expect(valuesFor(insertedValues, recipeIngredients)).toEqual([])
     expect(tx.delete).not.toHaveBeenCalled()
   })
