@@ -67,7 +67,7 @@ describe('authMiddleware', () => {
       expect(res.status).toBe(200)
     })
 
-    it('passes through DELETE /recipes (no id — not an admin route)', async () => {
+    it('passes through DELETE /recipes', async () => {
       const res = await request('DELETE', '/recipes', USER_KEY)
       expect(res.status).toBe(200)
     })
@@ -80,10 +80,13 @@ describe('authMiddleware', () => {
     })
   })
 
-  describe('DELETE /recipes/:id (admin route)', () => {
-    it('returns 401 with user key', async () => {
-      const res = await request('DELETE', '/recipes/123', USER_KEY)
-      expect(res.status).toBe(401)
+  describe('DELETE /recipes/:id', () => {
+    it.each([
+      ['user', USER_KEY],
+      ['admin', ADMIN_KEY],
+    ])('passes through with the %s key; ownership is checked by the route', async (_, key) => {
+      const res = await request('DELETE', '/recipes/123', key)
+      expect(res.status).toBe(204)
     })
 
     it('returns 401 with no key', async () => {
@@ -94,19 +97,6 @@ describe('authMiddleware', () => {
     it('returns 401 with an unrecognized key', async () => {
       const res = await request('DELETE', '/recipes/123', 'bad-key')
       expect(res.status).toBe(401)
-    })
-
-    it('passes through with admin key', async () => {
-      const res = await request('DELETE', '/recipes/123', ADMIN_KEY)
-      expect(res.status).toBe(204)
-    })
-
-    it('returns the standard error envelope when rejecting user key', async () => {
-      const res = await request('DELETE', '/recipes/123', USER_KEY)
-      const body = (await res.json()) as Record<string, any>
-      expect(body.status).toBe(401)
-      expect(body.detail).toBe('Invalid or missing API key')
-      expect(body.instance).toBe('/recipes/123')
     })
   })
 })

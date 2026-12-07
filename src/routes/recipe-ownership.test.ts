@@ -96,16 +96,12 @@ describe('recipe ownership', () => {
     })
   })
 
-  it('creates an unowned recipe for an anonymous request', async () => {
-    vi.mocked(recipeService.createRecipe).mockResolvedValue({ ...RECIPE, ownerUserId: null })
+  it('rejects an anonymous create', async () => {
+    const res = await send('/recipes', 'POST', SAVE_BODY, false)
 
-    await send('/recipes', 'POST', SAVE_BODY, false)
-
-    expect(recipeService.createRecipe).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.anything(),
-      null,
-    )
+    expect(res.status).toBe(401)
+    expect(await res.json()).toMatchObject({ code: 'SIGN_IN_REQUIRED' })
+    expect(recipeService.createRecipe).not.toHaveBeenCalled()
     expect(userService.ensureUserRow).not.toHaveBeenCalled()
   })
 

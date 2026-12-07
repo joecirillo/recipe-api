@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { signedInAs, TEST_USER } from '../lib/user-auth/test-user-tokens'
 import { authMiddleware } from '../middleware/auth'
 import { errorHandler } from '../middleware/error-handler'
 import { encodeIdCursor } from '../lib/id-cursor'
@@ -9,6 +10,13 @@ import { recipeRouter } from './recipes'
 
 vi.mock('../db/client', () => ({ createDb: vi.fn(() => ({})) }))
 vi.mock('../services/recipe-service')
+vi.mock('../services/user-service', () => ({
+  ensureUserRow: vi.fn(async () => undefined),
+  loadRecipeActor: vi.fn(async (_db: unknown, user: { id: string }) => ({
+    userId: user.id,
+    isAdmin: false,
+  })),
+}))
 
 type TestBindings = {
   USER_API_KEY: string
@@ -79,6 +87,7 @@ function buildTestApp() {
   const app = new Hono<{ Bindings: TestBindings }>()
   app.onError(errorHandler)
   app.use('*', authMiddleware)
+  app.use('*', signedInAs())
   app.route('/recipes', recipeRouter)
   return app
 }
@@ -382,7 +391,7 @@ describe('POST /recipes', () => {
     expect(vi.mocked(recipeService.createRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ imageUrl: 'recipes/xyz-789.jpg' }),
-      null,
+      TEST_USER.id,
     )
   })
 
@@ -395,7 +404,7 @@ describe('POST /recipes', () => {
     expect(vi.mocked(recipeService.createRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ imageUrl: 'recipes/xyz-789.jpg' }),
-      null,
+      TEST_USER.id,
     )
   })
 
@@ -515,7 +524,7 @@ describe('POST /recipes', () => {
     expect(vi.mocked(recipeService.createRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ description: null }),
-      null,
+      TEST_USER.id,
     )
   })
 
@@ -740,6 +749,7 @@ describe('PATCH /recipes/:id', () => {
       expect.objectContaining({ description: null }),
       TEST_ENV.IMAGE_BUCKET,
       TEST_ENV.R2_PUBLIC_URL,
+      { userId: TEST_USER.id, isAdmin: false },
     )
   })
 
@@ -763,6 +773,7 @@ describe('PATCH /recipes/:id', () => {
       expect.objectContaining({ imageUrl: 'recipes/xyz-789.jpg' }),
       TEST_ENV.IMAGE_BUCKET,
       TEST_ENV.R2_PUBLIC_URL,
+      { userId: TEST_USER.id, isAdmin: false },
     )
   })
 
@@ -775,6 +786,7 @@ describe('PATCH /recipes/:id', () => {
       expect.objectContaining({ imageUrl: null }),
       TEST_ENV.IMAGE_BUCKET,
       TEST_ENV.R2_PUBLIC_URL,
+      { userId: TEST_USER.id, isAdmin: false },
     )
   })
 
@@ -821,22 +833,17 @@ describe('PATCH /recipes/:id', () => {
 describe('DELETE /recipes/:id', () => {
   afterEach(() => vi.clearAllMocks())
 
-  it('returns 204 with admin key', async () => {
+  it('returns 204 and deletes as the signed-in user', async () => {
     vi.mocked(recipeService.deleteRecipe).mockResolvedValue(undefined)
-    const res = await request('/recipes/1', { method: 'DELETE', apiKey: ADMIN_KEY })
+    const res = await request('/recipes/1', { method: 'DELETE' })
     expect(res.status).toBe(204)
     expect(vi.mocked(recipeService.deleteRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       1,
       TEST_ENV.IMAGE_BUCKET,
       TEST_ENV.R2_PUBLIC_URL,
+      { userId: TEST_USER.id, isAdmin: false },
     )
-  })
-
-  it('returns 401 without admin key (user key is rejected)', async () => {
-    const res = await request('/recipes/1', { method: 'DELETE', apiKey: USER_KEY })
-    expect(res.status).toBe(401)
-    expect(vi.mocked(recipeService.deleteRecipe)).not.toHaveBeenCalled()
   })
 
   it('returns 401 when no API key provided', async () => {
@@ -848,14 +855,14 @@ describe('DELETE /recipes/:id', () => {
     vi.mocked(recipeService.deleteRecipe).mockRejectedValue(
       new NotFoundError('RECIPE_NOT_FOUND', 'Recipe not found with id: 999'),
     )
-    const res = await request('/recipes/999', { method: 'DELETE', apiKey: ADMIN_KEY })
+    const res = await request('/recipes/999', { method: 'DELETE' })
     expect(res.status).toBe(404)
     const body = (await res.json()) as Record<string, any>
     expect(body.detail).toBe('Recipe not found with id: 999')
   })
 
   it('returns 400 for non-numeric id', async () => {
-    const res = await request('/recipes/abc', { method: 'DELETE', apiKey: ADMIN_KEY })
+    const res = await request('/recipes/abc', { method: 'DELETE' })
     expect(res.status).toBe(400)
     expect(vi.mocked(recipeService.deleteRecipe)).not.toHaveBeenCalled()
   })
