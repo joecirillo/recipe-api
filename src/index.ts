@@ -4,6 +4,7 @@ import { requestId } from 'hono/request-id'
 import { authMiddleware } from './middleware/auth'
 import { errorHandler } from './middleware/error-handler'
 import { rateLimiterMiddleware } from './middleware/rate-limiter'
+import { userAuthMiddleware } from './middleware/user-auth'
 import { errorResponse } from './lib/response'
 import { cuisineRouter } from './routes/cuisines'
 import { ingredientRouter } from './routes/ingredients'
@@ -24,6 +25,7 @@ app.get('/health', (c) => c.json({ status: 'ok' }))
 
 app.use('*', authMiddleware)
 app.use('*', rateLimiterMiddleware)
+app.use('*', userAuthMiddleware)
 
 app.route('/cuisines', cuisineRouter)
 app.route('/ingredients', ingredientRouter)
