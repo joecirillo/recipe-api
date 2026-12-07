@@ -45,6 +45,7 @@ const FULL_RECIPE: recipeService.RecipeResponse = {
   preparationTime: 5,
   imageUrl: 'https://example.com/pasta.jpg',
   sourceUrl: null,
+  ownerUserId: null,
   createdAt: new Date('2024-01-01T00:00:00Z'),
   updatedAt: new Date('2024-01-01T00:00:00Z'),
   ingredients: [
@@ -381,6 +382,7 @@ describe('POST /recipes', () => {
     expect(vi.mocked(recipeService.createRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ imageUrl: 'recipes/xyz-789.jpg' }),
+      null,
     )
   })
 
@@ -393,6 +395,7 @@ describe('POST /recipes', () => {
     expect(vi.mocked(recipeService.createRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ imageUrl: 'recipes/xyz-789.jpg' }),
+      null,
     )
   })
 
@@ -512,6 +515,7 @@ describe('POST /recipes', () => {
     expect(vi.mocked(recipeService.createRecipe)).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ description: null }),
+      null,
     )
   })
 

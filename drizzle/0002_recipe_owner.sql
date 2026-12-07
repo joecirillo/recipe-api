@@ -1,0 +1,3 @@
+ALTER TABLE "recipeservice"."recipes" ADD COLUMN "owner_user_id" uuid;--> statement-breakpoint
+ALTER TABLE "recipeservice"."recipes" ADD CONSTRAINT "recipes_owner_user_id_users_id_fk" FOREIGN KEY ("owner_user_id") REFERENCES "recipeservice"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "recipes_owner_user_id_idx" ON "recipeservice"."recipes" USING btree ("owner_user_id");

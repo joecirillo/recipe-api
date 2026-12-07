@@ -115,6 +115,7 @@ export type RecipeResponse = {
   preparationTime: number
   imageUrl: string | null
   sourceUrl: string | null
+  ownerUserId: string | null
   createdAt: Date
   updatedAt: Date
   ingredients: RecipeIngredientResponse[]
@@ -169,6 +170,7 @@ async function fetchFullRecipe(db: Db, id: number): Promise<RecipeResponse> {
     preparationTime: row.preparationTime,
     imageUrl: row.imageUrl ?? null,
     sourceUrl: row.sourceUrl ?? null,
+    ownerUserId: row.ownerUserId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     ingredients: row.ingredients.map((ri) => ({
@@ -299,7 +301,11 @@ export async function getRandomRecipe(db: Db): Promise<RecipeResponse> {
   return fetchFullRecipe(db, row.id)
 }
 
-export async function createRecipe(db: Db, input: RecipeSaveInput): Promise<RecipeResponse> {
+export async function createRecipe(
+  db: Db,
+  input: RecipeSaveInput,
+  ownerUserId: string | null,
+): Promise<RecipeResponse> {
   const recipeId = await db.transaction(async (tx) => {
     // tx is structurally compatible with Db; cast required due to Drizzle's type hierarchy
     const txDb = tx as unknown as Db
@@ -326,6 +332,7 @@ export async function createRecipe(db: Db, input: RecipeSaveInput): Promise<Reci
         preparationTime: input.preparationTime,
         imageUrl: input.imageUrl ?? null,
         sourceUrl: input.sourceUrl ?? null,
+        ownerUserId,
         createdAt: now,
         updatedAt: now,
       })
