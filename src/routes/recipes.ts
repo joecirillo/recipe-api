@@ -215,8 +215,9 @@ recipeRouter.post('/', requestLogger('recipe upload'), async (c) => {
   })
 })
 
-// Read-only: fetches and parses a page, never touches the database. Auth and rate limiting
-// run as app-level middleware before this handler, so rejected callers trigger no fetch.
+// Read-only: fetches and parses a page, never touches the database. API-key auth and rate
+// limiting run as app-level middleware, and requireUser runs first here, so rejected callers
+// trigger no fetch.
 recipeRouter.post('/import-preview', requestLogger('recipe import preview'), async (c) => {
   requireUser(c)
   let body: unknown
