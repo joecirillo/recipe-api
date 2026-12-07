@@ -36,16 +36,20 @@ export async function verifyUserToken(
   return { id: payload.sub, email: verifiedEmail(payload) }
 }
 
-// Only a verified email is trusted: emails grant admin (ADMIN_EMAILS), so an unverified
-// address could otherwise claim someone else's role. Supabase records verification in
-// user_metadata.email_verified (always true for Google sign-in).
+// Emails grant admin (ADMIN_EMAILS), so only an email the user can't fake is trusted.
+// user_metadata is writable by the user (supabase.auth.updateUser), so its email_verified flag
+// can't be relied on. app_metadata is server-controlled; provider "google" means the email came
+// from Google, which only issues verified addresses. Other sign-in methods get no email.
+const TRUSTED_EMAIL_PROVIDERS = new Set(['google'])
+
 function verifiedEmail(payload: Record<string, unknown>): string | null {
-  const metadata = payload.user_metadata
-  const isVerified =
-    typeof metadata === 'object' &&
-    metadata !== null &&
-    (metadata as { email_verified?: unknown }).email_verified === true
-  return isVerified && typeof payload.email === 'string' ? payload.email : null
+  const appMetadata = payload.app_metadata
+  const provider =
+    typeof appMetadata === 'object' && appMetadata !== null
+      ? (appMetadata as { provider?: unknown }).provider
+      : undefined
+  const isTrusted = typeof provider === 'string' && TRUSTED_EMAIL_PROVIDERS.has(provider)
+  return isTrusted && typeof payload.email === 'string' ? payload.email : null
 }
 
 function readKeyId(token: string): string {

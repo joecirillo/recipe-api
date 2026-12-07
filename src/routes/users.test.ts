@@ -102,11 +102,15 @@ describe('PUT /users/me', () => {
     expect(vi.mocked(userService.provisionUser).mock.calls[0][1].isAdmin).toBe(true)
   })
 
-  it('does not make a listed but unverified email an admin', async () => {
+  it('does not make a listed email an admin when it is not from Google', async () => {
     vi.mocked(userService.provisionUser).mockResolvedValue(PROFILE)
 
     await send('PUT', {
-      claims: { email: 'chef@example.com', user_metadata: { email_verified: false } },
+      claims: {
+        email: 'chef@example.com',
+        app_metadata: { provider: 'email' },
+        user_metadata: { email_verified: true },
+      },
     })
 
     expect(vi.mocked(userService.provisionUser).mock.calls[0][1]).toMatchObject({
