@@ -1,0 +1,51 @@
+import { decode, verifyWithJwks } from 'hono/jwt'
+import type { HonoJsonWebKey } from 'hono/utils/jwt/jws'
+import { UnauthorizedError } from '../../errors'
+import type { AuthUser } from './auth-user'
+
+const SUPABASE_AUDIENCE = 'authenticated'
+const ALLOWED_ALGORITHMS = ['ES256', 'RS256'] as const
+
+export type VerifyUserTokenOptions = {
+  issuer: string
+  keysFor: (kid: string) => Promise<HonoJsonWebKey[]>
+}
+
+export async function verifyUserToken(
+  token: string,
+  { issuer, keysFor }: VerifyUserTokenOptions,
+): Promise<AuthUser> {
+  const kid = readKeyId(token)
+  const keys = await keysFor(kid)
+
+  let payload: Record<string, unknown>
+  try {
+    payload = await verifyWithJwks(token, {
+      keys,
+      allowedAlgorithms: ALLOWED_ALGORITHMS,
+      verification: { iss: issuer, aud: SUPABASE_AUDIENCE },
+    })
+  } catch {
+    throw invalidToken()
+  }
+
+  if (typeof payload.sub !== 'string' || payload.sub === '') {
+    throw invalidToken()
+  }
+  return { id: payload.sub, email: typeof payload.email === 'string' ? payload.email : null }
+}
+
+function readKeyId(token: string): string {
+  let kid: unknown
+  try {
+    kid = decode(token).header.kid
+  } catch {
+    throw invalidToken()
+  }
+  if (typeof kid !== 'string' || kid === '') throw invalidToken()
+  return kid
+}
+
+function invalidToken(): UnauthorizedError {
+  return new UnauthorizedError('INVALID_USER_TOKEN', 'Invalid or expired user token')
+}

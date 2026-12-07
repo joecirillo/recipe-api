@@ -4,6 +4,29 @@ Hono + Drizzle rewrite of `recipe-service` (Spring Boot), deployed on Cloudflare
 
 **Production URL:** `https://recipe-api.joecirillo02.workers.dev`
 
+## Authentication
+
+Requests carry up to two credentials, checked in this order:
+
+1. **`X-Api-Key`** (required on every route except `/health`) proves the request comes from our
+   frontend. `USER_API_KEY` is for ordinary access; `ADMIN_API_KEY` is required for
+   `DELETE /recipes/:id`. A missing or wrong key returns `401 INVALID_API_KEY`.
+2. **`Authorization: Bearer <Supabase access token>`** (optional) says which signed-in user made the
+   request. The token is checked against the Supabase project's public signing keys
+   (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`): it must be signed with `ES256` or `RS256`, be
+   issued by `<SUPABASE_URL>/auth/v1` for the `authenticated` audience, and not be expired.
+   - No header: the request continues anonymously, so public reads need no user.
+   - A header that is present but malformed, invalid or expired returns `401 INVALID_USER_TOKEN`.
+     It never falls back to anonymous.
+   - Routes that need a user call `requireUser(c)` (`src/lib/user-auth/auth-user.ts`), which
+     returns `401 SIGN_IN_REQUIRED` for anonymous requests.
+
+Signing keys are cached per Worker isolate for 10 minutes. A token with an unknown key ID triggers
+a refetch (at most once a minute), so key rotations are picked up without a deploy. If a refresh
+fails, the cached keys keep being used; if there are none yet, the request fails with
+`500 INTERNAL_ERROR`. This requires the Supabase project to use asymmetric JWT signing keys; tokens
+signed with the legacy shared secret (`HS256`) are rejected.
+
 ## Request IDs
 
 Every response, including errors and `204`s, has an `X-Request-Id` header. Error bodies also
@@ -59,6 +82,8 @@ for people and may be reworded.
 | 400    | `EMPTY_FILE`, `FILE_TOO_LARGE`, `UNSUPPORTED_FILE_TYPE`, `INVALID_CONTENT_LENGTH`, `INVALID_IMAGE_KEY`                 | Image upload, presign or delete rejected                                                         |
 | 400    | Recipe import codes                                                                                                    | See [Recipe import preview](#recipe-import-preview)                                              |
 | 401    | `INVALID_API_KEY`                                                                                                      | Missing or wrong `X-Api-Key`                                                                     |
+| 401    | `INVALID_USER_TOKEN`                                                                                                   | `Authorization` is not a valid, unexpired Supabase access token                                  |
+| 401    | `SIGN_IN_REQUIRED`                                                                                                     | The route needs a signed-in user and no user token was sent                                      |
 | 404    | `ROUTE_NOT_FOUND`                                                                                                      | No such route                                                                                    |
 | 404    | `RECIPE_NOT_FOUND`, `NO_RECIPES_FOUND`, `CUISINE_NOT_FOUND`, `INGREDIENT_NOT_FOUND`, `TAG_NOT_FOUND`, `UNIT_NOT_FOUND` | A referenced resource does not exist                                                             |
 | 409    | `DUPLICATE_RESOURCE`                                                                                                   | The write conflicts with existing data                                                           |
@@ -178,8 +203,10 @@ Worker secrets are injected at runtime via Cloudflare secrets (production) or `.
 | `R2_ACCESS_KEY_ID`     | R2 API token access key ID, scoped to the `recipe-images` bucket                                                                                                         |
 | `R2_SECRET_ACCESS_KEY` | R2 API token secret access key                                                                                                                                           |
 
-`R2_PUBLIC_URL`, `R2_BUCKET_NAME`, and `IMAGE_BUCKET` are configured in `wrangler.jsonc` and do not
-need to be set as secrets.
+`R2_PUBLIC_URL`, `R2_BUCKET_NAME`, `SUPABASE_URL` and `IMAGE_BUCKET` are configured in
+`wrangler.jsonc` and do not need to be set as secrets. `SUPABASE_URL` is the Supabase project URL
+(`https://<project-ref>.supabase.co`), used to verify user tokens; it is not a database connection
+string. Override it in `.dev.vars` to test against another project.
 
 ### Image URL storage
 
