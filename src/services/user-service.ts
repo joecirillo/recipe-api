@@ -60,6 +60,15 @@ export async function provisionUser(
   return toProfile(row)
 }
 
+// Recipes reference users by ID. The frontend provisions users at sign-in, but if that call
+// failed the user can still be signed in; this keeps their first write from hitting the FK.
+export async function ensureUserRow(db: Db, user: AuthUser): Promise<void> {
+  await db
+    .insert(users)
+    .values({ id: user.id, email: user.email })
+    .onConflictDoNothing({ target: users.id })
+}
+
 export async function getUserProfile(db: Db, id: string): Promise<UserProfile> {
   const [row] = await db.select().from(users).where(eq(users.id, id))
   if (!row) throw new NotFoundError('USER_NOT_FOUND', 'User has not been provisioned')

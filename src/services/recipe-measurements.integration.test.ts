@@ -39,7 +39,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
       .values({ name: 'Gram', abbreviation: 'g' })
       .returning()
     unitId = unit.id
-    const recipe = await createRecipe(db, recipeInput(200, unitId))
+    const recipe = await createRecipe(db, recipeInput(200, unitId), null)
     measuredRecipeId = recipe.id
     const migration = await readFile(
       new URL('../../migrations/0084-nullable-ingredient-measurements.sql', import.meta.url),
@@ -98,7 +98,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
         unitName: hasUnit ? 'Gram' : null,
         abbreviation: hasUnit ? 'g' : null,
       }
-      const created = await createRecipe(db, input)
+      const created = await createRecipe(db, input, null)
       expect(created.ingredients).toMatchObject([expected])
       expect((await getRecipe(db, created.id)).ingredients).toEqual(created.ingredients)
 
@@ -133,7 +133,7 @@ describe.skipIf(!postgresUrl)('ingredient measurement database round trips', () 
         { ...base.ingredients[0], notes: 'to taste' },
       ],
     }
-    const created = await createRecipe(db, input)
+    const created = await createRecipe(db, input, null)
     const read = await getRecipe(db, created.id)
     expect(read.ingredients).toHaveLength(2)
     expect(read.ingredients).toEqual(
