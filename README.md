@@ -14,18 +14,24 @@ Requests carry up to two credentials, checked in this order:
 2. **`Authorization: Bearer <Supabase access token>`** (optional) says which signed-in user made the
    request. The token is checked against the Supabase project's public signing keys
    (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`): it must be signed with `ES256` or `RS256`, be
-   issued by `<SUPABASE_URL>/auth/v1` for the `authenticated` audience, and not be expired.
+   issued by `<SUPABASE_URL>/auth/v1` for the `authenticated` audience, not be expired, and
+   have a UUID `sub` (the Supabase user ID).
    - No header: the request continues anonymously, so public reads need no user.
    - A header that is present but malformed, invalid or expired returns `401 INVALID_USER_TOKEN`.
      It never falls back to anonymous.
    - Routes that need a user call `requireUser(c)` (`src/lib/user-auth/auth-user.ts`), which
      returns `401 SIGN_IN_REQUIRED` for anonymous requests.
 
+User tokens are checked after the rate limiter, so requests with invalid tokens still count
+against the limit.
+
 Signing keys are cached per Worker isolate for 10 minutes. A token with an unknown key ID triggers
-a refetch (at most once a minute), so key rotations are picked up without a deploy. If a refresh
-fails, the cached keys keep being used; if there are none yet, the request fails with
-`500 INTERNAL_ERROR`. This requires the Supabase project to use asymmetric JWT signing keys; tokens
-signed with the legacy shared secret (`HS256`) are rejected.
+a refetch, so key rotations are picked up without a deploy. Fetch attempts, failed or not, happen
+at most once a minute, and concurrent requests share one fetch. If a refresh fails, the cached keys
+keep being used; with no keys at all, requests with a token fail with `500 INTERNAL_ERROR`. A
+missing or invalid `SUPABASE_URL` also returns `500` and logs which variable is wrong. This
+requires the Supabase project to use asymmetric JWT signing keys; tokens signed with the legacy
+shared secret (`HS256`) are rejected.
 
 ## Request IDs
 

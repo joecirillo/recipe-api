@@ -1,6 +1,7 @@
 import type { MiddlewareHandler } from 'hono'
 import { UnauthorizedError } from '../errors'
 import { JwksCache } from '../lib/user-auth/jwks-cache'
+import { supabaseAuthIssuer } from '../lib/user-auth/supabase-issuer'
 import { verifyUserToken } from '../lib/user-auth/verify-user-token'
 
 const BEARER_PATTERN = /^Bearer\s+(\S+)$/i
@@ -35,7 +36,7 @@ export function createUserAuthMiddleware(
       )
     }
 
-    const issuer = `${c.env.SUPABASE_URL}/auth/v1`
+    const issuer = supabaseAuthIssuer(c.env.SUPABASE_URL)
     const cache = cacheFor(`${issuer}/.well-known/jwks.json`)
     c.set('user', await verifyUserToken(token, { issuer, keysFor: (kid) => cache.keysFor(kid) }))
     return next()

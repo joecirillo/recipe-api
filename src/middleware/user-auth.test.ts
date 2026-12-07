@@ -8,6 +8,7 @@ import {
   TEST_SUPABASE_URL,
   type TestSigningKey,
 } from '../lib/user-auth/test-user-tokens'
+import * as logger from '../lib/logger'
 import { errorHandler } from './error-handler'
 import { createUserAuthMiddleware } from './user-auth'
 
@@ -92,13 +93,46 @@ describe('userAuthMiddleware', () => {
   )
 
   it('responds 500 when the signing keys cannot be fetched', async () => {
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logError = vi.spyOn(logger, 'logError').mockImplementation(() => {})
     const app = buildApp(async () => new Response('down', { status: 503 }))
 
     const res = await request(app, `Bearer ${await signTestToken(key)}`)
 
     expect(res.status).toBe(500)
     expect(await res.json()).toMatchObject({ code: 'INTERNAL_ERROR' })
-    consoleError.mockRestore()
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.stringContaining('503') }),
+    )
+    logError.mockRestore()
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['not a URL', 'test-project.supabase.co'],
+  ])('responds 500 with a clear log when SUPABASE_URL is %s', async (_, supabaseUrl) => {
+    const logError = vi.spyOn(logger, 'logError').mockImplementation(() => {})
+    const app = buildApp()
+
+    const res = await app.request(
+      '/whoami',
+      { headers: { Authorization: `Bearer ${await signTestToken(key)}` } },
+      { SUPABASE_URL: supabaseUrl },
+    )
+
+    expect(res.status).toBe(500)
+    expect(logError).toHaveBeenCalledWith(
+      expect.objectContaining({ error: expect.stringContaining('SUPABASE_URL') }),
+    )
+    logError.mockRestore()
+  })
+
+  it('accepts a SUPABASE_URL with a trailing slash', async () => {
+    const res = await buildApp().request(
+      '/whoami',
+      { headers: { Authorization: `Bearer ${await signTestToken(key)}` } },
+      { SUPABASE_URL: `${TEST_SUPABASE_URL}/` },
+    )
+
+    expect(res.status).toBe(200)
   })
 })

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import * as logger from '../logger'
 import { JwksCache } from './jwks-cache'
 
 const URI = 'https://test-project.supabase.co/auth/v1/.well-known/jwks.json'
@@ -89,10 +90,53 @@ describe('JwksCache', () => {
     )
     await cache.keysFor('a')
     advance(10 * 60_000)
-    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const logError = vi.spyOn(logger, 'logError').mockImplementation(() => {})
 
     expect(kids(await cache.keysFor('a'))).toEqual(['a'])
-    expect(consoleError).toHaveBeenCalledOnce()
-    consoleError.mockRestore()
+    expect(logError).toHaveBeenCalledOnce()
+    logError.mockRestore()
+  })
+
+  it('retries a failed refresh at most once a minute', async () => {
+    const down = () => new Response('down', { status: 503 })
+    const { cache, fetchImpl, advance } = setup(() => jwksResponse('a'), down, down, down)
+    await cache.keysFor('a')
+    advance(10 * 60_000)
+    const logError = vi.spyOn(logger, 'logError').mockImplementation(() => {})
+
+    await cache.keysFor('a')
+    await cache.keysFor('a')
+    advance(59_000)
+    await cache.keysFor('forged')
+    advance(1_000)
+    await cache.keysFor('a')
+
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    logError.mockRestore()
+  })
+
+  it('does not refetch within a minute after a failed first fetch', async () => {
+    const { cache, fetchImpl } = setup(() => new Response('down', { status: 503 }))
+    await cache.keysFor('a').catch(() => {})
+
+    await expect(cache.keysFor('a')).rejects.toThrow('No signing keys available')
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('shares one fetch between concurrent first requests', async () => {
+    let release: (res: Response) => void = () => {}
+    const { cache, fetchImpl } = setup(() => new Promise<Response>((r) => (release = r)))
+
+    const all = Promise.all([cache.keysFor('a'), cache.keysFor('a'), cache.keysFor('a')])
+    release(jwksResponse('a'))
+
+    expect((await all).map(kids)).toEqual([['a'], ['a'], ['a']])
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('throws when the key set is empty', async () => {
+    const { cache } = setup(() => jwksResponse())
+
+    await expect(cache.keysFor('a')).rejects.toThrow('No signing keys available')
   })
 })

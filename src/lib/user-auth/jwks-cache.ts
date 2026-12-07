@@ -2,13 +2,16 @@ import type { HonoJsonWebKey } from 'hono/utils/jwt/jws'
 import { logError } from '../logger'
 
 const MAX_AGE_MS = 10 * 60_000
-// A token with an unknown key ID may follow a key rotation, so it triggers a refetch.
-// The floor stops forged key IDs from turning every request into a JWKS fetch.
+// A token with an unknown key ID may follow a key rotation, so it triggers a refetch. The floor
+// applies to every attempt, failed ones included, so forged key IDs or an upstream outage can't
+// turn each request into a JWKS fetch.
 const MIN_REFETCH_INTERVAL_MS = 60_000
 
 export class JwksCache {
   private keys: HonoJsonWebKey[] = []
   private fetchedAt = Number.NEGATIVE_INFINITY
+  private lastAttemptAt = Number.NEGATIVE_INFINITY
+  private pending: Promise<void> | null = null
 
   constructor(
     private readonly jwksUri: string,
@@ -17,15 +20,32 @@ export class JwksCache {
   ) {}
 
   async keysFor(kid: string): Promise<HonoJsonWebKey[]> {
-    const age = this.now() - this.fetchedAt
-    const hasKid = this.keys.some((key) => key.kid === kid)
-    if (age >= MAX_AGE_MS || (!hasKid && age >= MIN_REFETCH_INTERVAL_MS)) {
+    if (this.pending) {
+      await this.pending
+    } else if (this.needsRefresh(kid)) {
       await this.refresh()
+    }
+    if (this.keys.length === 0) {
+      throw new Error(`No signing keys available from ${this.jwksUri}`)
     }
     return this.keys
   }
 
-  private async refresh(): Promise<void> {
+  private needsRefresh(kid: string): boolean {
+    const now = this.now()
+    if (now - this.lastAttemptAt < MIN_REFETCH_INTERVAL_MS) return false
+    return now - this.fetchedAt >= MAX_AGE_MS || !this.keys.some((key) => key.kid === kid)
+  }
+
+  private refresh(): Promise<void> {
+    this.lastAttemptAt = this.now()
+    this.pending = this.load().finally(() => {
+      this.pending = null
+    })
+    return this.pending
+  }
+
+  private async load(): Promise<void> {
     try {
       this.keys = await this.fetchKeys()
       this.fetchedAt = this.now()
