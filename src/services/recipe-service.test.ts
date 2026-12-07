@@ -352,7 +352,7 @@ const CREATE_RECIPE_INPUT: Parameters<typeof createRecipe>[1] = {
 describe('createRecipe', () => {
   it('inserts null, not undefined, when imageUrl is omitted', async () => {
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
-    await createRecipe(db, CREATE_RECIPE_INPUT)
+    await createRecipe(db, CREATE_RECIPE_INPUT, null)
     const [recipeValues] = valuesFor(insertedValues, recipes)
     expect(recipeValues.calories).toBe(CREATE_RECIPE_INPUT.calories)
     expect(recipeValues.imageUrl).toBeNull()
@@ -360,7 +360,11 @@ describe('createRecipe', () => {
 
   it('passes explicit calories and imageUrl through unchanged', async () => {
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
-    await createRecipe(db, { ...CREATE_RECIPE_INPUT, calories: 450, imageUrl: 'recipes/1.jpg' })
+    await createRecipe(
+      db,
+      { ...CREATE_RECIPE_INPUT, calories: 450, imageUrl: 'recipes/1.jpg' },
+      null,
+    )
     const [recipeValues] = valuesFor(insertedValues, recipes)
     expect(recipeValues.calories).toBe(450)
     expect(recipeValues.imageUrl).toBe('recipes/1.jpg')
@@ -368,23 +372,33 @@ describe('createRecipe', () => {
 
   it('inserts null, not undefined, when ingredient notes and step tip are omitted', async () => {
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
-    await createRecipe(db, CREATE_RECIPE_INPUT)
+    await createRecipe(db, CREATE_RECIPE_INPUT, null)
     const [ingredientValues] = valuesFor(insertedValues, recipeIngredients)
     const [stepValues] = valuesFor(insertedValues, recipeInstructionSteps)
     expect(ingredientValues.notes).toBeNull()
     expect(stepValues.tip).toBeNull()
   })
 
+  it.each([
+    ['an owner', '6f1c2b8e-3d4a-4f5b-9c6d-7e8f9a0b1c2d'],
+    ['no owner', null],
+  ])('stores %s', async (_, ownerUserId) => {
+    const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
+    await createRecipe(db, CREATE_RECIPE_INPUT, ownerUserId)
+    const [recipeValues] = valuesFor(insertedValues, recipes)
+    expect(recipeValues.ownerUserId).toBe(ownerUserId)
+  })
+
   it('normalizes the recipe name to title case', async () => {
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
-    await createRecipe(db, { ...CREATE_RECIPE_INPUT, name: 'creamy TOMATO soup' })
+    await createRecipe(db, { ...CREATE_RECIPE_INPUT, name: 'creamy TOMATO soup' }, null)
     const [recipeValues] = valuesFor(insertedValues, recipes)
     expect(recipeValues.name).toBe('Creamy Tomato Soup')
   })
 
   it('inserts empty string, not null, when description is null', async () => {
     const { db, insertedValues } = makeRecipeDb(RECIPE_ROW)
-    await createRecipe(db, { ...CREATE_RECIPE_INPUT, description: null })
+    await createRecipe(db, { ...CREATE_RECIPE_INPUT, description: null }, null)
     const [recipeValues] = valuesFor(insertedValues, recipes)
     expect(recipeValues.description).toBe('')
   })
@@ -616,7 +630,7 @@ describe.each(['create', 'update'] as const)('%s nullable ingredient measurement
     const ingredients = [{ name: 'Spaghetti', quantity, unitId }]
     const result =
       operation === 'create'
-        ? await createRecipe(db, { ...CREATE_RECIPE_INPUT, ingredients })
+        ? await createRecipe(db, { ...CREATE_RECIPE_INPUT, ingredients }, null)
         : await updateRecipe(db, 1, { ingredients }, makeBucket(), PUBLIC_URL)
     expect(valuesFor(insertedValues, recipeIngredients)).toEqual([
       {
@@ -650,7 +664,7 @@ describe.each(['create', 'update'] as const)('%s nullable ingredient measurement
     const ingredients = [{ name: 'Spaghetti', quantity: null, unitId: 999 }]
     const save =
       operation === 'create'
-        ? createRecipe(db, { ...CREATE_RECIPE_INPUT, ingredients })
+        ? createRecipe(db, { ...CREATE_RECIPE_INPUT, ingredients }, null)
         : updateRecipe(db, 1, { ingredients }, makeBucket(), PUBLIC_URL)
     await expect(save).rejects.toThrow('Unit ID not found: 999')
     expect(valuesFor(insertedValues, recipeIngredients)).toEqual([])
