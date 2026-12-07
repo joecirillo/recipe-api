@@ -55,7 +55,7 @@ Use Node.js 24 and the pnpm version pinned in `package.json`. See README.md for 
 
 - Install: `pnpm install --frozen-lockfile`
 - Dev server: `pnpm dev`
-- Drizzle commands: `pnpm db:introspect`, `pnpm db:generate`, and `pnpm db:push` explicitly load `.dev.vars`. Generation writes migration files; push applies schema changes directly to the configured database. Confirm the target database before applying changes; these are not validation commands.
+- Drizzle commands: `pnpm db:generate --name <change>` writes a migration to `drizzle/` from schema changes; `pnpm db:migrate` applies pending migrations to the database in `.dev.vars`. Confirm the target database before applying changes; these are not validation commands. Don't use `pnpm db:push` or `pnpm db:introspect` (they crash on this database, #88). See README "Migrations" for the baseline and ordering rules.
 - Type check: `pnpm typecheck`
 - Regenerate Worker bindings after configuration changes: `pnpm cf-typegen`
 - Tests: `pnpm test`
