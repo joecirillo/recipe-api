@@ -65,7 +65,9 @@ which users can't change); otherwise it is `null`, and the stored email is clear
 `user_metadata` themselves. The email isn't unique: a Supabase user deleted and re-created with
 the same email gets a new row. If another sign-in method is added, extend
 `TRUSTED_EMAIL_PROVIDERS` in `src/lib/user-auth/verify-user-token.ts` only for providers that
-verify emails.
+verify emails. `provider` is the sign-up method, not the source of the current email, so keep
+Supabase's **Confirm email** and **Secure email change** settings on (both are on by default);
+with them off, a Google user could change to an unconfirmed address that matches `ADMIN_EMAILS`.
 
 `isAdmin` becomes `true` when the user's trusted email is in `ADMIN_EMAILS` (comma-separated,
 compared case-insensitively). It is never set back to `false` automatically: removing an email from the

@@ -50,6 +50,8 @@ describe('verifyUserToken', () => {
     ],
     ['has a non-string provider', { app_metadata: { provider: ['google'] } }],
     ['has no app metadata', { app_metadata: undefined }],
+    ['has non-object app metadata', { app_metadata: 'google' }],
+    ['has a differently cased provider', { app_metadata: { provider: 'Google' } }],
   ])('returns a null email when the email %s', async (_, claims) => {
     const token = await signTestToken(key, { email: 'a@example.com', ...claims })
 
