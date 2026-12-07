@@ -269,7 +269,7 @@ recipeRouter.patch('/:id', requestLogger('recipe save'), async (c) => {
   return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 200)
 })
 
-recipeRouter.delete('/:id', async (c) => {
+recipeRouter.delete('/:id', requestLogger('recipe delete'), async (c) => {
   const user = requireUser(c)
   const id = Number(c.req.param('id'))
   if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
