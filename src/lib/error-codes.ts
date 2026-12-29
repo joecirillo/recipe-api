@@ -20,6 +20,7 @@ export type ErrorCode =
   | 'INGREDIENT_NOT_FOUND'
   | 'TAG_NOT_FOUND'
   | 'UNIT_NOT_FOUND'
+  | 'USER_NOT_FOUND'
   | 'EMPTY_FILE'
   | 'FILE_TOO_LARGE'
   | 'UNSUPPORTED_FILE_TYPE'

@@ -42,6 +42,22 @@ describe('verifyUserToken', () => {
     await expect(verify(token)).resolves.toMatchObject({ email: null })
   })
 
+  it.each([
+    ['came from email sign-up', { app_metadata: { provider: 'email', providers: ['email'] } }],
+    [
+      'is only claimed verified in user-writable metadata',
+      { app_metadata: { provider: 'email' }, user_metadata: { email_verified: true } },
+    ],
+    ['has a non-string provider', { app_metadata: { provider: ['google'] } }],
+    ['has no app metadata', { app_metadata: undefined }],
+    ['has non-object app metadata', { app_metadata: 'google' }],
+    ['has a differently cased provider', { app_metadata: { provider: 'Google' } }],
+  ])('returns a null email when the email %s', async (_, claims) => {
+    const token = await signTestToken(key, { email: 'a@example.com', ...claims })
+
+    await expect(verify(token)).resolves.toMatchObject({ email: null })
+  })
+
   it('asks for keys by the token key ID', async () => {
     const token = await signTestToken(key)
     const requested: string[] = []
