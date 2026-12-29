@@ -13,6 +13,7 @@
   "vars": {
     "R2_PUBLIC_URL": "https://cdn.foodiesfinds.com",
     "R2_BUCKET_NAME": "recipe-images",
+    "SUPABASE_URL": "https://prbdhkmpzuzrmhencgzz.supabase.co",
     // Comma-separated publisher domains (subdomains included) allowed for recipe import.
     // Omit to use the built-in default list.
     "IMPORT_ALLOWED_HOSTS": "foodnetwork.com,simplehomeedit.com,bbcgoodfood.com,budgetbytes.com,recipetineats.com,pinchofyum.com,sallysbakingaddiction.com,loveandlemons.com,tasteofhome.com,kingarthurbaking.com,bonappetit.com,cooking.nytimes.com"

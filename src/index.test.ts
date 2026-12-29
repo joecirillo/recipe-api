@@ -88,3 +88,19 @@ describe('request ID', () => {
     expect(body.requestId).toBe('trace-400')
   })
 })
+
+describe('user auth', () => {
+  it('lets requests without a user token through', async () => {
+    const res = await request('/nope')
+
+    expect(res.status).toBe(404)
+  })
+
+  it('rejects a malformed user token on any route', async () => {
+    const res = await request('/nope', { Authorization: 'Basic abc' })
+    const body = (await res.json()) as Record<string, unknown>
+
+    expect(res.status).toBe(401)
+    expect(body.code).toBe('INVALID_USER_TOKEN')
+  })
+})

@@ -3,6 +3,8 @@ import type { ImportErrorCode } from './recipe-import/import-error'
 export type ErrorCode =
   | 'ROUTE_NOT_FOUND'
   | 'INVALID_API_KEY'
+  | 'INVALID_USER_TOKEN'
+  | 'SIGN_IN_REQUIRED'
   | 'RATE_LIMIT_EXCEEDED'
   | 'INTERNAL_ERROR'
   | 'HTTP_ERROR'
