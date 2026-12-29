@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { signedInAs } from '../lib/user-auth/test-user-tokens'
 import { authMiddleware } from '../middleware/auth'
 import { errorHandler } from '../middleware/error-handler'
 import { rateLimiterMiddleware } from '../middleware/rate-limiter'
@@ -9,6 +10,13 @@ import { recipeRouter } from './recipes'
 const createDb = vi.fn(() => ({}))
 vi.mock('../db/client', () => ({ createDb: () => createDb() }))
 vi.mock('../services/recipe-service')
+vi.mock('../services/user-service', () => ({
+  ensureUserRow: vi.fn(async () => undefined),
+  loadRecipeActor: vi.fn(async (_db: unknown, user: { id: string }) => ({
+    userId: user.id,
+    isAdmin: false,
+  })),
+}))
 
 type Bindings = {
   USER_API_KEY: string
@@ -27,6 +35,7 @@ function buildApp() {
   const app = new Hono<{ Bindings: Bindings }>()
   app.onError(errorHandler)
   app.use('*', authMiddleware)
+  app.use('*', signedInAs())
   app.use('*', rateLimiterMiddleware)
   app.route('/recipes', recipeRouter as unknown as Hono<{ Bindings: Bindings }>)
   return app

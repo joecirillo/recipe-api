@@ -11,6 +11,7 @@ import {
 } from '../db/schema'
 import { NotFoundError } from '../errors'
 import { toStorageKey } from '../lib/image-url'
+import { canModifyRecipe, notRecipeOwner, type RecipeActor } from '../lib/recipe-permissions'
 import { logError } from '../lib/logger'
 import { toTitleCase } from '../lib/text'
 import { resolveCuisine } from './cuisine-service'
@@ -377,6 +378,7 @@ export async function updateRecipe(
   input: RecipeUpdateInput,
   bucket: R2Bucket,
   publicUrl: string,
+  actor: RecipeActor,
 ): Promise<RecipeResponse> {
   let replacedImageKey: string | null = null
 
@@ -386,6 +388,7 @@ export async function updateRecipe(
 
     const existing = await tx.query.recipes.findFirst({ where: eq(recipes.id, id) })
     if (!existing) throw new NotFoundError('RECIPE_NOT_FOUND', `Recipe not found with id: ${id}`)
+    if (!canModifyRecipe(existing.ownerUserId, actor)) throw notRecipeOwner(id)
 
     // Only the old image is orphaned by a replacement: a null imageUrl clears the field
     // without uploading a new one (nothing to delete), and an omitted field leaves it
@@ -470,14 +473,23 @@ export async function deleteRecipe(
   id: number,
   bucket: R2Bucket,
   publicUrl: string,
+  actor: RecipeActor,
 ): Promise<void> {
-  // Single atomic statement: .returning() gives us a row if the delete hit something,
-  // empty array if not. Avoids the findFirst + delete TOCTOU race.
+  // The ownership condition is part of the delete itself, so a check can't go stale
+  // before the write. An empty result is then either "not found" or "not allowed".
+  const ownedByActor = actor.isAdmin ? undefined : eq(recipes.ownerUserId, actor.userId)
   const [deleted] = await db
     .delete(recipes)
-    .where(eq(recipes.id, id))
+    .where(and(eq(recipes.id, id), ownedByActor))
     .returning({ id: recipes.id, imageUrl: recipes.imageUrl })
-  if (!deleted) throw new NotFoundError('RECIPE_NOT_FOUND', `Recipe not found with id: ${id}`)
+  if (!deleted) {
+    const exists = await db.query.recipes.findFirst({
+      where: eq(recipes.id, id),
+      columns: { id: true },
+    })
+    if (exists) throw notRecipeOwner(id)
+    throw new NotFoundError('RECIPE_NOT_FOUND', `Recipe not found with id: ${id}`)
+  }
 
   if (deleted.imageUrl) {
     await deleteRecipeImage(bucket, toStorageKey(deleted.imageUrl, publicUrl), id)

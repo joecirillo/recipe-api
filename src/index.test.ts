@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  createTestSigningKey,
+  jwksFetch,
+  signTestToken,
+  TEST_SUPABASE_URL,
+} from './lib/user-auth/test-user-tokens'
 import app from './index'
 
-const env = { USER_API_KEY: 'user-key', ADMIN_API_KEY: 'admin-key' }
+const env = {
+  USER_API_KEY: 'user-key',
+  ADMIN_API_KEY: 'admin-key',
+  SUPABASE_URL: TEST_SUPABASE_URL,
+}
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function request(path: string, headers: Record<string, string> = {}) {
@@ -51,12 +61,22 @@ describe('request ID', () => {
   })
 
   it('sets the header on a 204 with no body', async () => {
+    const key = await createTestSigningKey()
+    vi.stubGlobal('fetch', jwksFetch(key))
     const bucket = { delete: async () => undefined }
     const res = await app.request(
       '/recipes/images?key=recipes/a.jpg',
-      { method: 'DELETE', headers: { 'X-Api-Key': env.USER_API_KEY, 'X-Request-Id': 'trace-204' } },
+      {
+        method: 'DELETE',
+        headers: {
+          'X-Api-Key': env.USER_API_KEY,
+          'X-Request-Id': 'trace-204',
+          Authorization: `Bearer ${await signTestToken(key)}`,
+        },
+      },
       { ...env, IMAGE_BUCKET: bucket },
     )
+    vi.unstubAllGlobals()
 
     expect(res.status).toBe(204)
     expect(res.headers.get('X-Request-Id')).toBe('trace-204')

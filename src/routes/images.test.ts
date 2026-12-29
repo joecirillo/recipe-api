@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BadRequestError } from '../errors'
+import { signedInAs } from '../lib/user-auth/test-user-tokens'
 import { authMiddleware } from '../middleware/auth'
 import { errorHandler } from '../middleware/error-handler'
 import * as imageService from '../services/image-service'
@@ -40,6 +41,7 @@ function buildTestApp() {
   const app = new Hono<{ Bindings: TestBindings }>()
   app.onError(errorHandler)
   app.use('*', authMiddleware)
+  app.use('*', signedInAs())
   app.route('/recipes/images', imageRouter)
   return app
 }

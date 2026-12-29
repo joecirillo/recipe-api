@@ -20,7 +20,8 @@ import {
   searchRecipes,
   updateRecipe,
 } from '../services/recipe-service'
-import { ensureUserRow } from '../services/user-service'
+import { requireUser } from '../lib/user-auth/auth-user'
+import { ensureUserRow, loadRecipeActor } from '../services/user-service'
 
 export const recipeRouter = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -202,21 +203,23 @@ recipeRouter.get('/', async (c) => {
 })
 
 recipeRouter.post('/', requestLogger('recipe upload'), async (c) => {
+  const owner = requireUser(c)
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const body = await c.req.json()
   const input = RecipeSaveSchema.parse(body)
   if (input.imageUrl) input.imageUrl = toStorageKey(input.imageUrl, c.env.R2_PUBLIC_URL)
-  const owner = c.get('user')
-  if (owner) await ensureUserRow(db, owner)
-  const data = await createRecipe(db, input, owner?.id ?? null)
+  await ensureUserRow(db, owner)
+  const data = await createRecipe(db, input, owner.id)
   return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 201, {
     Location: `/recipes/${data.id}`,
   })
 })
 
-// Read-only: fetches and parses a page, never touches the database. Auth and rate limiting
-// run as app-level middleware before this handler, so rejected callers trigger no fetch.
+// Read-only: fetches and parses a page, never touches the database. API-key auth and rate
+// limiting run as app-level middleware, and requireUser runs first here, so rejected callers
+// trigger no fetch.
 recipeRouter.post('/import-preview', requestLogger('recipe import preview'), async (c) => {
+  requireUser(c)
   let body: unknown
   try {
     body = await c.req.json()
@@ -254,20 +257,24 @@ recipeRouter.get('/:id', async (c) => {
 })
 
 recipeRouter.patch('/:id', requestLogger('recipe save'), async (c) => {
+  const user = requireUser(c)
   const id = Number(c.req.param('id'))
   if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
   const db = createDb(c.env.HYPERDRIVE.connectionString)
   const body = await c.req.json()
   const input = RecipeUpdateSchema.parse(body)
   if (input.imageUrl) input.imageUrl = toStorageKey(input.imageUrl, c.env.R2_PUBLIC_URL)
-  const data = await updateRecipe(db, id, input, c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL)
+  const actor = await loadRecipeActor(db, user)
+  const data = await updateRecipe(db, id, input, c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL, actor)
   return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 200)
 })
 
-recipeRouter.delete('/:id', async (c) => {
+recipeRouter.delete('/:id', requestLogger('recipe delete'), async (c) => {
+  const user = requireUser(c)
   const id = Number(c.req.param('id'))
   if (isNaN(id)) throw new BadRequestError('INVALID_ID', 'Invalid recipe id')
   const db = createDb(c.env.HYPERDRIVE.connectionString)
-  await deleteRecipe(db, id, c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL)
+  const actor = await loadRecipeActor(db, user)
+  await deleteRecipe(db, id, c.env.IMAGE_BUCKET, c.env.R2_PUBLIC_URL, actor)
   return c.body(null, 204)
 })
