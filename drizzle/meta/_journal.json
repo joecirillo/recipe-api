@@ -15,6 +15,13 @@
       "when": 1796606566353,
       "tag": "0001_users",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796606616927,
+      "tag": "0002_recipe_owner",
+      "breakpoints": true
     }
   ]
 }

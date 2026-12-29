@@ -74,6 +74,17 @@ compared case-insensitively). It is never set back to `false` automatically: rem
 list doesn't revoke admin. To revoke it, update the row directly:
 `UPDATE recipeservice.users SET is_admin = false WHERE email = '…';`
 
+### Recipe ownership
+
+Recipes have an `ownerUserId`: the ID of the signed-in user who created them, or `null` for
+recipes created anonymously or before ownership existed. `POST /recipes` sets it from the user
+token and ignores any `ownerUserId` in the body; `PATCH` can't change it. It's returned on
+`GET /recipes/:id`, `GET /recipes/random`, and the create and update responses, so the frontend can
+decide whether to show editing controls. `author` stays a free-text credit (for example the
+original blog author of an imported recipe) and is unrelated to the owner. Deleting a user leaves
+their recipes unowned. If a signed-in user has no `users` row yet, `POST /recipes` creates a
+minimal one first.
+
 ## Request IDs
 
 Every response, including errors and `204`s, has an `X-Request-Id` header. Error bodies also

@@ -20,6 +20,7 @@ import {
   searchRecipes,
   updateRecipe,
 } from '../services/recipe-service'
+import { ensureUserRow } from '../services/user-service'
 
 export const recipeRouter = new Hono<{ Bindings: CloudflareBindings }>()
 
@@ -205,7 +206,9 @@ recipeRouter.post('/', requestLogger('recipe upload'), async (c) => {
   const body = await c.req.json()
   const input = RecipeSaveSchema.parse(body)
   if (input.imageUrl) input.imageUrl = toStorageKey(input.imageUrl, c.env.R2_PUBLIC_URL)
-  const data = await createRecipe(db, input)
+  const owner = c.get('user')
+  if (owner) await ensureUserRow(db, owner)
+  const data = await createRecipe(db, input, owner?.id ?? null)
   return c.json(buildSuccess(withPublicImageUrl(data, c.env.R2_PUBLIC_URL)), 201, {
     Location: `/recipes/${data.id}`,
   })
