@@ -98,6 +98,38 @@ describe('verifyUserToken', () => {
     await expectInvalid(token)
   })
 
+  it('rejects an RS256 token even when its key is published', async () => {
+    const pair = await crypto.subtle.generateKey(
+      {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+      },
+      true,
+      ['sign', 'verify'],
+    )
+    const rsaKey: TestSigningKey = {
+      kid: 'rsa',
+      privateJwk: Object.assign(await crypto.subtle.exportKey('jwk', pair.privateKey), {
+        alg: 'RS256',
+        kid: 'rsa',
+      }),
+      publicJwk: Object.assign(await crypto.subtle.exportKey('jwk', pair.publicKey), {
+        alg: 'RS256',
+        kid: 'rsa',
+      }),
+    }
+    const token = await signTestToken(rsaKey)
+
+    const error = await verifyUserToken(token, {
+      issuer: TEST_ISSUER,
+      keysFor: async () => [rsaKey.publicJwk],
+    }).catch((e: unknown) => e)
+
+    expect(error).toMatchObject({ code: 'INVALID_USER_TOKEN' })
+  })
+
   it('rejects a value that is not a JWT', async () => {
     await expectInvalid('not-a-token')
   })

@@ -13,7 +13,7 @@ Requests carry up to two credentials, checked in this order:
    `DELETE /recipes/:id`. A missing or wrong key returns `401 INVALID_API_KEY`.
 2. **`Authorization: Bearer <Supabase access token>`** (optional) says which signed-in user made the
    request. The token is checked against the Supabase project's public signing keys
-   (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`): it must be signed with `ES256` or `RS256`, be
+   (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`): it must be signed with `ES256`, be
    issued by `<SUPABASE_URL>/auth/v1` for the `authenticated` audience, not be expired, and
    have a UUID `sub` (the Supabase user ID).
    - No header: the request continues anonymously, so public reads need no user.
@@ -30,8 +30,8 @@ a refetch, so key rotations are picked up without a deploy. Fetch attempts, fail
 at most once a minute, and concurrent requests share one fetch. If a refresh fails, the cached keys
 keep being used; with no keys at all, requests with a token fail with `500 INTERNAL_ERROR`. A
 missing or invalid `SUPABASE_URL` also returns `500` and logs which variable is wrong. This
-requires the Supabase project to use asymmetric JWT signing keys; tokens signed with the legacy
-shared secret (`HS256`) are rejected.
+requires the Supabase project's current JWT signing key to be `ES256`; tokens signed with an RSA
+key (`RS256`) or the legacy shared secret (`HS256`) are rejected.
 
 ## Request IDs
 
